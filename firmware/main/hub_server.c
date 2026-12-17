@@ -54,6 +54,13 @@ static double get_num(const cJSON *obj, const char *key, double fallback)
     return cJSON_IsNumber(v) ? v->valuedouble : fallback;
 }
 
+// Range-checked as a double: casting an out-of-range one to int is undefined.
+static int get_small(const cJSON *m, const char *key)
+{
+    double v = get_num(m, key, 0);
+    return v >= 0 && v <= 10000 ? (int)v : 0;
+}
+
 static bool get_bool(const cJSON *obj, const char *key)
 {
     return cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(obj, key));
@@ -548,13 +555,6 @@ static void on_tile_state(const cJSON *m)
     display_unlock();
 }
 
-// Range-checked as a double: casting an out-of-range one to int is undefined.
-static int get_small(const cJSON *m, const char *key)
-{
-    double v = get_num(m, key, 0);
-    return v >= 0 && v <= 10000 ? (int)v : 0;
-}
-
 // Pomodoro lengths in minutes: {"type":"pomodoro","focus":25,"break":5,"long_break":15,"every":4}.
 static void on_pomodoro(const cJSON *m)
 {
@@ -592,6 +592,12 @@ static void on_on_air(const cJSON *m)
     display_unlock();
 }
 
+static int get_id(const cJSON *m)
+{
+    double v = get_num(m, "id", 0);
+    return v > 0 && v <= INT32_MAX ? (int)v : -1;
+}
+
 // Volume mixer: {"type":"volume","found":true,"vol":40,"mute":false,
 // "apps":[{"id":1,"name":"Spotify","vol":80,"mute":false,"active":true}],"devices":[{"id":2,"name":"Headphones","on":true}]}.
 static void on_volume(const cJSON *m)
@@ -600,22 +606,22 @@ static void on_volume(const cJSON *m)
     memset(&x, 0, sizeof(x));
     x.valid = true;
     x.found = get_bool(m, "found");
-    x.vol = (int)get_num(m, "vol", 0);
+    x.vol = get_small(m, "vol");
     x.mute = get_bool(m, "mute");
     const cJSON *it;
     cJSON_ArrayForEach(it, cJSON_GetObjectItemCaseSensitive(m, "apps")) {
         if (x.app_count >= HUB_MIX_APPS) break;
         hub_mix_app_t *a = &x.apps[x.app_count++];
-        a->id = (int)get_num(it, "id", 0);
+        a->id = get_id(it);
         copy_str(a->name, sizeof(a->name), it, "name");
-        a->vol = (int)get_num(it, "vol", 0);
+        a->vol = get_small(it, "vol");
         a->mute = get_bool(it, "mute");
         a->active = get_bool(it, "active");
     }
     cJSON_ArrayForEach(it, cJSON_GetObjectItemCaseSensitive(m, "devices")) {
         if (x.device_count >= HUB_MIX_DEVICES) break;
         hub_mix_device_t *d = &x.devices[x.device_count++];
-        d->id = (int)get_num(it, "id", 0);
+        d->id = get_id(it);
         copy_str(d->name, sizeof(d->name), it, "name");
         d->on = get_bool(it, "on");
     }

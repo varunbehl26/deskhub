@@ -23,7 +23,7 @@ OLD = (BOOT - 100 + on_air.FILETIME_EPOCH_S) * 10_000_000
 DISCORD = "C:#Apps#Discord.exe"
 
 
-def use(entries, ignore=(), running=("discord.exe", "obs64.exe", "zoom.exe")):
+def use(entries, ignore=(), running=("discord.exe", "obs64.exe", "zoom.exe", "msteams_8wekyb3d8bbwe")):
     return on_air.in_use(entries, ignore, BOOT, lambda: set(running))
 
 
@@ -38,6 +38,11 @@ for name in ("discord", "Discord.exe", " DISCORD "):
     check(use([("microphone", DISCORD, True, NOW, 0)], [name]) == [], f"ignore = [{name!r}]")
 got = use([("microphone", DISCORD, True, NOW, 0), ("webcam", "MSTeams_8wekyb3d8bbwe", False, NOW + 9, 0)])
 check([a["app"] for a in got] == ["Microsoft Teams", "Discord"], f"most recent first: {got}")
+check(use([("webcam", "MSTeams_8wekyb3d8bbwe", False, NOW, 0)], running=("discord.exe",)) == [], "a Store app that crashed")
+check(on_air.package_family(r"C:\Program Files\WindowsApps\MSTeams_24.1.0.0_x64__8wekyb3d8bbwe\ms-teams.exe")
+      == "msteams_8wekyb3d8bbwe", "family from a Store app's folder")
+check(on_air.package_family(r"C:\Apps\Discord.exe") == "", "no family for a desktop program")
+check(on_air.style({"on_air": "bar"}) == "bar", "on_air isn't a table")
 check(on_air.package_name("Contoso.VoiceNotes_abc") == "Voice Notes", "unknown store app gets a readable name")
 
 # ---- the message ---------------------------------------------------------------
@@ -93,6 +98,19 @@ if sys.platform == "win32":
     state["p"] = dnd.ON
     make().recover()
     check(state["p"] == dnd.ON, "nothing to clean up without the marker")
+
+    def fails(p):
+        raise OSError("busy")
+
+    state["p"] = dnd.OFF
+    d = make()
+    write, d._write = d._write, fails
+    d.hold("call", True)
+    check(not marker.exists(), "no marker after a failure")
+    d._write = write
+    d.hold("call", True)
+    check(state["p"] == dnd.ON, "tried again on the next check")
+    d.release_all()
 
     check(isinstance(on_air.OnAir().poll({}), dict), "real store readable")
 

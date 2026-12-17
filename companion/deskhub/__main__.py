@@ -32,6 +32,7 @@ from .pc_power import PowerWatch
 from .printer import PrinterService
 from .shortcuts import hub_view, lit_message, load_tiles, run_tile
 from .stats import Stats
+from .text import table
 from .custom_games import CustomGames, load_games
 from .steam import Steam, steam_installed
 
@@ -340,7 +341,7 @@ class Companion:
     async def refresh_on_air(self):
         # Reads the settings each time, so they apply as soon as they're saved.
         msg = await asyncio.to_thread(self.on_air.poll, self.cfg)
-        quiet = bool((self.cfg.get("on_air") or {}).get("do_not_disturb", False))
+        quiet = bool(table(self.cfg, "on_air").get("do_not_disturb", False))
         await self.on_audio_thread(self.dnd.hold, "call", quiet and self.on_air.live)
         await self.on_audio_thread(self.dnd.hold, "focus", self.focusing and pomodoro.quiet(self.cfg))
         if msg != self.on_air_msg:

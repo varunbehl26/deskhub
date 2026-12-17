@@ -23,6 +23,7 @@ check(pomodoro.message({}) == {"type": "pomodoro", "focus": 25, "break": 5, "lon
 got = pomodoro.message({"pomodoro": {"focus": 50, "break": 10.0, "long_break": 999, "every": True}})
 check(got == {"type": "pomodoro", "focus": 50, "break": 10, "long_break": 15, "every": 4},
       f"out of range or wrong type -> default: {got}")
+check(pomodoro.message({"pomodoro": 25}) == pomodoro.message({}), "pomodoro isn't a table")
 check(pomodoro.quiet({}) and not pomodoro.quiet({"pomodoro": {"do_not_disturb": False}}), "quiet by default")
 
 # The firmware drops a message with any length outside its own ranges.

@@ -29,11 +29,28 @@ static lv_obj_t *s_apps, *s_no_apps, *s_devs;
 static strip_t s_master, s_strip[HUB_MIX_APPS];
 static lv_obj_t *s_dev[HUB_MIX_DEVICES], *s_dev_name[HUB_MIX_DEVICES];
 static int s_dev_id[HUB_MIX_DEVICES];
+static lv_timer_t *s_recheck;
+static int64_t s_dev_hold;
 static int s_list_h;        // height the app rows and the device buttons share out
 
 static int64_t now_ms(void)
 {
     return esp_timer_get_time() / 1000;
+}
+
+// Reports are ignored for a moment after a change. The companion only sends one when
+// something changes, so show the latest again once that's over.
+static int64_t hold(void)
+{
+    lv_timer_reset(s_recheck);
+    lv_timer_resume(s_recheck);
+    return now_ms() + HOLD_MS;
+}
+
+static void recheck_cb(lv_timer_t *t)
+{
+    lv_timer_pause(t);
+    volume_refresh();
 }
 
 static void send(const char *cmd, int id, int value)
@@ -77,7 +94,7 @@ static void slider_cb(lv_event_t *e)
     strip_t *s = lv_event_get_user_data(e);
     int64_t now = now_ms();
     show_pct(s);
-    s->hold_until = now + HOLD_MS;
+    s->hold_until = hold();
     // Follow the finger without flooding the link; the release sends the final value.
     if (lv_event_get_code(e) == LV_EVENT_VALUE_CHANGED && now - s->sent_ms < SEND_EVERY_MS) return;
     s->sent_ms = now;
@@ -88,7 +105,7 @@ static void mute_cb(lv_event_t *e)
 {
     strip_t *s = lv_event_get_user_data(e);
     show_mute(s, !s->mute);
-    s->hold_until = now_ms() + HOLD_MS;
+    s->hold_until = hold();
     send("mute", s->id, s->mute);
 }
 
@@ -102,6 +119,7 @@ static void device_cb(lv_event_t *e)
 {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
     for (int k = 0; k < HUB_MIX_DEVICES; k++) mark_device(k, k == i);
+    s_dev_hold = hold();
     send("device", s_dev_id[i], 0);
 }
 
@@ -174,6 +192,8 @@ static int share(int n, int gap, int min, int max)
 
 void volume_page_create(lv_obj_t *page)
 {
+    s_recheck = lv_timer_create(recheck_cb, HOLD_MS + 100, NULL);
+    lv_timer_pause(s_recheck);
     s_body = plain(page, CONTENT_W, CONTENT_H);
     lv_obj_t *top = ui_card(s_body);
     lv_obj_set_size(top, CONTENT_W, MASTER_H);
@@ -257,6 +277,7 @@ static void fill_apps(const hub_mixer_t *m)
 
 static void fill_devices(const hub_mixer_t *m)
 {
+    if (now_ms() < s_dev_hold) return;
     static int s_on;
     lv_obj_t *on = NULL;
     int h = share(m->device_count, 8, 48, 98);

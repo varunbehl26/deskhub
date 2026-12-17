@@ -47,6 +47,7 @@ class DoNotDisturb:
     def __init__(self, read=read_profile, write=write_profile, marker: pathlib.Path = MARKER):
         self._read, self._write, self._marker = read, write, marker
         self._holders: set[str] = set()
+        self._warned = False
 
     def recover(self):
         """Turn it off again if the last companion ended while holding it."""
@@ -57,9 +58,9 @@ class DoNotDisturb:
         if on == (who in self._holders):
             return
         if on:
-            self._holders.add(who)
-            if len(self._holders) == 1:
-                self._engage()
+            # After a failure nobody holds it, so the next call tries again.
+            if self._holders or self._engage():
+                self._holders.add(who)
         else:
             self._holders.discard(who)
             if not self._holders:
@@ -69,19 +70,23 @@ class DoNotDisturb:
         self._holders.clear()
         self._restore()
 
-    def _engage(self):
+    def _engage(self) -> bool:
         if sys.platform != "win32":
-            return
+            return True
         try:
             if self._read() != OFF:
-                return      # already on: the user's own choice
+                return True     # already on: the user's own choice
             self._marker.parent.mkdir(parents=True, exist_ok=True)
             self._marker.touch()    # first, so a crash right after can't leave it on
             self._write(ON)
             log.info("Do Not Disturb on")
+            self._warned = False
+            return True
         except OSError as e:
             self._marker.unlink(missing_ok=True)
-            log.warning("couldn't turn on Do Not Disturb: %s", e)
+            log.log(logging.DEBUG if self._warned else logging.WARNING, "couldn't turn on Do Not Disturb: %s", e)
+            self._warned = True
+            return False
 
     def _restore(self):
         if not self._marker.exists():

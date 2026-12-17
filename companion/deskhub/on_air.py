@@ -4,14 +4,13 @@ Windows keeps this for its own privacy indicator: one registry key per app and
 device, whose LastUsedTimeStop is 0 while the app is using it. Only the app names
 are read; nothing here opens the microphone or camera.
 """
-import os
 import re
 import sys
 
 import psutil
 
 from .mixer import app_name
-from .text import ascii_fold
+from .text import ascii_fold, table
 
 if sys.platform == "win32":
     import winreg
@@ -28,7 +27,7 @@ _PACKAGES = {"msteams": "Microsoft Teams", "microsoftteams": "Microsoft Teams",
 
 def style(cfg: dict) -> str:
     """[on_air] style = "bar" (a red bar, the default), "screen" (the whole screen) or "none"."""
-    s = str((cfg.get("on_air") or {}).get("style", "bar")).strip().lower()
+    s = str(table(cfg, "on_air").get("style", "bar")).strip().lower()
     return s if s in STYLES else "bar"
 
 
@@ -67,14 +66,28 @@ def read_store() -> list[tuple[str, str, bool, int, int]]:
     return out
 
 
+def package_family(path: str) -> str:
+    """The Store app a program belongs to, from its folder:
+    "...\\WindowsApps\\MSTeams_24.1.0.0_x64__8wekyb3d8bbwe\\ms-teams.exe" -> "msteams_8wekyb3d8bbwe"."""
+    for part in path.lower().split("\\"):
+        m = re.fullmatch(r"([^_]+)_(?:.*_)?([a-z0-9]{13})", part)
+        if m:
+            return f"{m[1]}_{m[2]}"
+    return ""
+
+
 def running_programs() -> set[str]:
-    return {(p.info["name"] or "").lower() for p in psutil.process_iter(["name"])}
+    """File names of the running programs, and the families of the Store apps among them."""
+    out = set()
+    for p in psutil.process_iter(["name", "exe"]):
+        out |= {(p.info["name"] or "").lower(), package_family(p.info["exe"] or "")}
+    return out
 
 
 def in_use(entries, ignore=(), boot: float = 0, running=running_programs) -> list[dict]:
     """Apps using a device now, the most recent first: {"app", "mic", "cam"}.
     An app that crashed, or was open when the PC lost power, never gets its stop time,
-    so entries from before this boot and programs that aren't running don't count."""
+    so entries from before this boot and apps that aren't running don't count."""
     since = (boot + FILETIME_EPOCH_S) * 10_000_000
     skip = {re.sub(r"\.exe$", "", str(x).strip().lower()) for x in ignore}
     alive = None
@@ -82,12 +95,12 @@ def in_use(entries, ignore=(), boot: float = 0, running=running_programs) -> lis
     for device, key, desktop, start, stop in sorted(entries, key=lambda e: -e[3]):
         if stop or not start or start < since:
             continue
+        path = key.replace("#", "\\")
+        exe = path.rsplit("\\", 1)[-1].lower()
+        alive = running() if alive is None else alive
+        if (exe if desktop else key.lower()) not in alive:
+            continue
         if desktop:
-            path = key.replace("#", "\\")
-            exe = os.path.basename(path.replace("\\", "/")).lower()
-            alive = running() if alive is None else alive
-            if exe not in alive:
-                continue
             name, short = app_name(path), re.sub(r"\.exe$", "", exe)
         else:
             name = short = package_name(key)
@@ -106,7 +119,7 @@ class OnAir:
 
     def poll(self, cfg: dict) -> dict:
         """The "on_air" message for the board."""
-        ignore = (cfg.get("on_air") or {}).get("ignore") or []
+        ignore = table(cfg, "on_air").get("ignore") or []
         apps = in_use(self._read(), ignore if isinstance(ignore, list) else [ignore], self._boot, self._running)
         self._seen = self._seen + 1 if apps else 0
         self.live = self._seen >= START_POLLS or (self.live and bool(apps))

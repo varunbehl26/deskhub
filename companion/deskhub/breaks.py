@@ -7,7 +7,7 @@ import ctypes
 import sys
 import time
 
-from .text import ascii_fold
+from .text import ascii_fold, table
 
 DEFAULTS = {"enabled": False, "every_minutes": 50, "away_minutes": 5, "snooze_minutes": 10,
             "text": "Stand up, stretch and drink some water"}
@@ -31,7 +31,7 @@ def idle_seconds() -> float:
 
 def settings(cfg: dict) -> dict:
     """[breaks] with defaults for anything missing or out of range."""
-    raw = cfg.get("breaks") or {}
+    raw = table(cfg, "breaks")
     out = {**DEFAULTS, "enabled": bool(raw.get("enabled", False)),
            "text": ascii_fold(str(raw.get("text") or DEFAULTS["text"]), 90)}
     for key, (lo, hi) in LIMITS.items():

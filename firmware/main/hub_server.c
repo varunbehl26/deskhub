@@ -54,6 +54,13 @@ static double get_num(const cJSON *obj, const char *key, double fallback)
     return cJSON_IsNumber(v) ? v->valuedouble : fallback;
 }
 
+// Range-checked as a double: casting an out-of-range one to int is undefined.
+static int get_small(const cJSON *m, const char *key)
+{
+    double v = get_num(m, key, 0);
+    return v >= 0 && v <= 10000 ? (int)v : 0;
+}
+
 static bool get_bool(const cJSON *obj, const char *key)
 {
     return cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(obj, key));
@@ -299,7 +306,7 @@ static void on_printer(const cJSON *m)
 static void on_layout(const cJSON *m)
 {
     static const char *names[] = {"home", "stats", "ai", "calendar", "weather", "media", "printer", "shortcuts", "timer", "games", "network",
-                                  "github"};
+                                  "github", "volume"};
     uint32_t mask = 1; // Home is always shown
     uint8_t order[32];
     int n = 0;
@@ -548,6 +555,81 @@ static void on_tile_state(const cJSON *m)
     display_unlock();
 }
 
+// Pomodoro lengths in minutes: {"type":"pomodoro","focus":25,"break":5,"long_break":15,"every":4}.
+static void on_pomodoro(const cJSON *m)
+{
+    display_lock();
+    timer_set_pomodoro(get_small(m, "focus"), get_small(m, "break"), get_small(m, "long_break"), get_small(m, "every"));
+    display_unlock();
+}
+
+// Break reminder: {"type":"break","on":true,"minutes":52,"text":"Stand up...","snooze":10}.
+static void on_break(const cJSON *m)
+{
+    hub_break_t b = {0};
+    b.on = get_bool(m, "on");
+    b.minutes = get_small(m, "minutes");
+    b.snooze = get_small(m, "snooze");
+    copy_str(b.text, sizeof(b.text), m, "text");
+    display_lock();
+    ui_set_break(&b);
+    display_unlock();
+}
+
+// Microphone or camera in use: {"type":"on_air","on":true,"style":"bar","app":"Discord","mic":true,"cam":false}.
+static void on_on_air(const cJSON *m)
+{
+    hub_on_air_t a = {0};
+    char style[12];
+    a.on = get_bool(m, "on");
+    a.mic = get_bool(m, "mic");
+    a.cam = get_bool(m, "cam");
+    copy_str(style, sizeof(style), m, "style");
+    a.full = strcmp(style, "screen") == 0;
+    copy_str(a.app, sizeof(a.app), m, "app");
+    display_lock();
+    ui_set_on_air(&a);
+    display_unlock();
+}
+
+static int get_id(const cJSON *m)
+{
+    double v = get_num(m, "id", 0);
+    return v > 0 && v <= INT32_MAX ? (int)v : -1;
+}
+
+// Volume mixer: {"type":"volume","found":true,"vol":40,"mute":false,
+// "apps":[{"id":1,"name":"Spotify","vol":80,"mute":false,"active":true}],"devices":[{"id":2,"name":"Headphones","on":true}]}.
+static void on_volume(const cJSON *m)
+{
+    static hub_mixer_t x;
+    memset(&x, 0, sizeof(x));
+    x.valid = true;
+    x.found = get_bool(m, "found");
+    x.vol = get_small(m, "vol");
+    x.mute = get_bool(m, "mute");
+    const cJSON *it;
+    cJSON_ArrayForEach(it, cJSON_GetObjectItemCaseSensitive(m, "apps")) {
+        if (x.app_count >= HUB_MIX_APPS) break;
+        hub_mix_app_t *a = &x.apps[x.app_count++];
+        a->id = get_id(it);
+        copy_str(a->name, sizeof(a->name), it, "name");
+        a->vol = get_small(it, "vol");
+        a->mute = get_bool(it, "mute");
+        a->active = get_bool(it, "active");
+    }
+    cJSON_ArrayForEach(it, cJSON_GetObjectItemCaseSensitive(m, "devices")) {
+        if (x.device_count >= HUB_MIX_DEVICES) break;
+        hub_mix_device_t *d = &x.devices[x.device_count++];
+        d->id = get_id(it);
+        copy_str(d->name, sizeof(d->name), it, "name");
+        d->on = get_bool(it, "on");
+    }
+    display_lock();
+    ui_set_mixer(&x);
+    display_unlock();
+}
+
 // Agent waiting for the user: {"type":"alert","id":..,"kind":..,"title":..} or {"type":"alert","clear":true}.
 static void on_alert(const cJSON *m)
 {
@@ -615,6 +697,10 @@ static void on_text(int fd, char *text)
         else if (strcmp(type, "steam") == 0) on_steam(m);
         else if (strcmp(type, "net") == 0 || strcmp(type, "internet") == 0) on_net(m);
         else if (strcmp(type, "github") == 0) on_github(m);
+        else if (strcmp(type, "volume") == 0) on_volume(m);
+        else if (strcmp(type, "on_air") == 0) on_on_air(m);
+        else if (strcmp(type, "pomodoro") == 0) on_pomodoro(m);
+        else if (strcmp(type, "break") == 0) on_break(m);
         else if (strcmp(type, "ping") == 0) { /* keeps the link marked online */ }
         else ESP_LOGD(TAG, "unknown type %s", type);
     }

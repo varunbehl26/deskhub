@@ -4,7 +4,7 @@
 
 // Sections of config.toml the Save button writes.
 const SECTION_NAMES = { home: "Home layout", pages: "Pages", tiles: "Shortcuts", display: "Screen and night",
-                        services: "AI, internet and GitHub" };
+                        services: "AI, alerts and services" };
 // The page a Home widget needs; widgets for hidden pages stay off the board.
 const WIDGET_PAGE = { ai: "ai", claude: "ai", events: "calendar", weather: "weather", media: "media", stats: "stats",
                       printer: "printer", game: "games", internet: "internet", net: "internet", github: "github" };

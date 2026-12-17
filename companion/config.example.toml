@@ -128,6 +128,34 @@ speedtest_hours = 0
 # Show your public IP address (asked from speed.cloudflare.com every 30 minutes).
 show_ip = false
 
+[on_air]
+# When an app uses your microphone or camera: "bar" (a red bar above the page),
+# "screen" (the whole screen turns red, as a sign for the room) or "none".
+style = "bar"
+# Turn on Windows Do Not Disturb until the app is done.
+do_not_disturb = false
+# Programs that don't count, such as games that keep the microphone open.
+ignore = []
+
+[breaks]
+# A reminder on the board after this many minutes at the PC. Time away from the
+# keyboard and mouse for away_minutes counts as a break and starts over.
+enabled = false
+every_minutes = 50
+away_minutes = 5
+snooze_minutes = 10
+text = "Stand up, stretch and drink some water"
+
+[pomodoro]
+# Minutes for each part of the Timer page's Pomodoro mode, and how many focus
+# sessions come before a long break. The board keeps these, so it works without the PC.
+focus = 25
+break = 5
+long_break = 15
+every = 4
+# Turn on Windows Do Not Disturb while a focus session runs.
+do_not_disturb = true
+
 [ai]
 # Which coding agent the AI page shows: "auto", "claude", "codex" or "antigravity".
 # "auto" picks whichever you used most recently (Claude Code if none have been used).
@@ -240,7 +268,7 @@ action = "lock"
 # order. Without this block every page except "printer" and "games" is shown;
 # "printer" is added by itself once a printer is configured and "games" when Steam is
 # installed. Add "github" for the GitHub page.
-enabled = ["home", "stats", "ai", "calendar", "weather", "media", "printer", "timer", "games", "internet", "shortcuts"]
+enabled = ["home", "stats", "ai", "calendar", "weather", "media", "printer", "timer", "games", "internet", "volume", "shortcuts"]
 
 [display]
 # What the board does while the PC's display is asleep: "screen_off" (screen dark,

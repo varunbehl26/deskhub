@@ -75,6 +75,7 @@ void ui_spread(lv_obj_t *card, lv_obj_t *const *rows, int n);
 lv_obj_t *ui_round_button(lv_obj_t *parent, int size, uint32_t bg, const lv_font_t *icon_font,
                           const char *glyph, lv_event_cb_t cb, void *user);
 void ui_fmt_clock(char *buf, size_t n, time_t t);   // "3:05 PM" / "15:05"
+void ui_fmt_print_done(char *buf, size_t n, int remaining_min);   // "Done at 3:05 PM", or "Done Sat 3:05 PM" from 18 hours out
 void ui_fmt_hour(char *buf, size_t n, time_t t);    // "3 PM" / "15:00"
 void ui_fmt_temp(char *buf, size_t n, float t);     // "72°"
 void ui_fmt_duration(char *buf, size_t n, int s);   // "3:07"
@@ -86,7 +87,7 @@ void ui_send_server(const char *cmd, int value);
 void ui_show_page(int page);
 
 enum { PAGE_HOME, PAGE_STATS, PAGE_CLAUDE, PAGE_CALENDAR, PAGE_WEATHER, PAGE_MEDIA, PAGE_PRINTER, PAGE_SHORTCUTS, PAGE_TIMER, PAGE_GAMES, PAGE_NETWORK,
-       PAGE_GITHUB, PAGE_COUNT };
+       PAGE_GITHUB, PAGE_VOLUME, PAGE_COUNT };
 
 // Pages shown in the rail (bit per PAGE_*). Home is always on.
 extern uint32_t g_pages_mask;
@@ -149,6 +150,8 @@ void shortcuts_set_online(bool online);
 void ui_send_media(const char *cmd, int value);
 
 void timer_page_create(lv_obj_t *page);
+void timer_pc_online(void);    // tells a new connection whether a focus session runs
+void timer_minute(void);
 lv_font_t *ui_timer_font(void);
 // Show text (e.g. a countdown) on a rail tab instead of its icon; NULL restores the icon.
 void ui_rail_set_text(int page, const char *text);
@@ -195,6 +198,11 @@ void github_place_months(lv_obj_t *const *labels, lv_obj_t *chart, int y, bool s
 void github_fmt_count(char *buf, size_t n, int v);   // "1,019"
 void github_page_create(lv_obj_t *page);
 void github_page_refresh(void);
+extern hub_mixer_t g_mixer;
+void volume_page_create(lv_obj_t *page);
+void volume_refresh(void);
+void on_air_refresh(void);     // after the PC connects or drops
+void break_refresh(void);      // likewise
 void net_refresh_live(void);   // the "Now" line, on each stats message
 void stats_set_view(int view);          // 0 = PC, 1 = Internet
 void stats_set_net_enabled(bool on);

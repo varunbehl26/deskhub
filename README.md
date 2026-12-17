@@ -38,6 +38,7 @@ The board runs custom firmware (ESP-IDF + LVGL). A small Python app on your Wind
 - [Customizing Home](#customizing-home)
 - [3D printer](#3d-printer)
 - [Claude Code usage](#claude-code-usage), [Codex](#codex), [Antigravity](#antigravity) and [Waiting alerts](#waiting-alerts)
+- [Pomodoro](#pomodoro), [Break reminders](#break-reminders) and [On air light](#on-air-light)
 - [Shortcuts](#shortcuts)
 - [Troubleshooting](#troubleshooting)
 - [How it works](#how-it-works)
@@ -54,16 +55,19 @@ The board runs custom firmware (ESP-IDF + LVGL). A small Python app on your Wind
 | Calendar | Up to 16 upcoming events, grouped by day, from the next 7 days or as many as you set | companion, from Google, Apple iCloud, Outlook or any ICS feed |
 | Weather | Current conditions, the next 24 hours and 6 days | the board itself, from [Open-Meteo](https://open-meteo.com) |
 | Media | Whatever Windows lists as playing (Spotify, YouTube in a browser, VLC…) with the cover, a seek bar and controls; with nothing playing on the PC, what plays on your [Plex or Jellyfin server](#plex-and-jellyfin) | companion |
+| Volume | Your PC's volume, a slider and mute button for each app using sound, and a tap to switch between speakers, headphones and other outputs | companion |
 | Shortcuts | Up to 16 buttons: key combos, apps, folders, URLs, volume, media, lock PC | companion |
 | 3D printer | Print state, progress, temperatures and filament colors for up to 4 printers: Bambu Lab, Klipper, Prusa, OctoPrint, Flashforge, Elegoo, Snapmaker, Anycubic, Creality (optional) | companion, over the local network (Bambu also through its cloud) |
 | Games | The Steam game you're playing with its cover and session time, your five most recent games, and a tap to launch one (optional) | companion, from Steam's local files |
 | Stats: Internet view | Online status, latency, jitter and packet loss with a one-minute chart, uptime and the last drop, data used today and this month, and an on-demand speed test | companion |
-| Timer | Countdown with presets from 1 to 45 minutes, pause and reset, and a full-screen "Time's up" card. The time left shows on its sidebar tab | the board itself, works without the PC |
+| Timer | Countdown with presets from 1 to 45 minutes, pause and reset, and a full-screen "Time's up" card. The time left shows on its sidebar tab. [Pomodoro](#pomodoro) mode steps through focus sessions and breaks | the board itself, works without the PC |
 | GitHub | Your contribution chart for the whole year with month and weekday labels, contributions by kind, your current and longest streak and best day, this week against last week day by day, and your top repositories by commits; plus a Home widget (optional) | companion, from GitHub's API with your token |
 
 Home is a 5 × 3 grid you arrange yourself, with widgets in the sizes you choose ([Customizing Home](#customizing-home)). Beyond the pages:
 
 - [Waiting alerts](#waiting-alerts) show when a Claude Code session needs a permission or a reply.
+- A red [on air light](#on-air-light) shows while an app uses your microphone or camera.
+- [Break reminders](#break-reminders) suggest standing up after a long stretch at the PC (optional).
 - The board goes dark or shows a dim clock while the PC's screen sleeps or during night hours ([When the PC sleeps](#when-the-pc-sleeps)).
 - New firmware goes over Wi-Fi and installs only after you tap the board ([Updating the firmware](#updating-the-firmware)).
 - The companion can start hidden with Windows, with an icon in the notification area ([Start the companion with Windows](#start-the-companion-with-windows)).
@@ -261,11 +265,11 @@ Home is always shown. To hide other pages, list the ones you want in `companion/
 
 ```toml
 [pages]
-enabled = ["home", "stats", "ai", "calendar", "weather", "media", "printer", "timer", "games", "internet", "shortcuts"]
+enabled = ["home", "stats", "ai", "calendar", "weather", "media", "printer", "timer", "games", "internet", "volume", "shortcuts"]
 nav = "left"   # where the navigation bar goes: "left" (default), "right" or "bottom"
 ```
 
-Remove a name to hide that page, or move it to move its tab (`"network"` is also accepted for `"internet"`). Without a `[pages]` block everything is shown except the 3D printer page, which turns on by itself once you add a printer, the Games page, which turns on when Steam is installed, and the GitHub page, which turns on when its widget is on Home. Add `"github"` to the list for the [GitHub page](#github-contributions). Without a list the tabs go in the order above, with Shortcuts last. Setup asks about each page too (the *Pages* step); it keeps your order and adds pages you turn on at the end. The companion sends the list to the board every time it connects, so restart the companion after editing. Changing `nav` restarts the board once so every page is laid out for the new space.
+Remove a name to hide that page, or move it to move its tab (`"network"` is also accepted for `"internet"`). Without a `[pages]` block everything is shown except the 3D printer page, which turns on by itself once you add a printer, the Games page, which turns on when Steam is installed, and the GitHub page, which turns on when its widget is on Home. Add `"github"` to the list for the [GitHub page](#github-contributions). Add `"volume"` if your list is from before version 0.3.0 and you want the volume mixer. Without a list the tabs go in the order above, with Shortcuts last. Setup asks about each page too (the *Pages* step); it keeps your order and adds pages you turn on at the end. The companion sends the list to the board every time it connects, so restart the companion after editing. Changing `nav` restarts the board once so every page is laid out for the new space.
 
 ## When the PC sleeps
 
@@ -437,7 +441,7 @@ grid = [
 | `stats` | CPU, GPU and RAM bars; at 1 wide, the numbers | 1 to 5 × 1 |
 | `events` | your next calendar events, 1 to 3 depending on its height | 2 to 5 × 1 to 3 |
 | `media` | now playing, with a play/pause button | 2 to 5 × 1 |
-| `printer` | 3D print progress, time left and status | 2 to 5 × 1 |
+| `printer` | 3D print progress, time left, finish time and status | 2 to 5 × 1 |
 | `game` | the Steam game you're playing (or your latest one), with its cover | 2 to 5 × 1 |
 | `clock` | the big clock and date, for use without the top bar | 2 to 5 × 1 to 2 |
 | `github` | your [GitHub contribution chart](#github-contributions); 5 wide shows the whole year | 2 to 5 × 1 to 2 |
@@ -466,7 +470,7 @@ grid = [
 
 ## 3D printer
 
-The printer page shows state, progress, time left, layer, temperatures, speed, errors and filament colors for up to 4 printers, in any mix of:
+The printer page shows state, progress, time left, finish time, layer, temperatures, speed, errors and filament colors for up to 4 printers, in any mix of:
 
 | Brand | Printers | How |
 | --- | --- | --- |
@@ -675,6 +679,57 @@ uv run python install_claude.py hooks
 This copies a small `hook_bridge.py` to `~/.deskhub/` and appends hooks to `~/.claude/settings.json` (after backing it up). Your existing hooks are left alone. `uv run python install_claude.py hooks --remove` deletes only the ones it added, and `install_claude.py` on its own installs both the status line and the hooks. Restart sessions that were already open.
 
 Privacy: the hooks store only the session state, the project folder name and Claude's notification text (like "Claude needs your permission to use Bash") in `~/.deskhub/claude_sessions/`. Prompts and tool input are never read or saved. It works for terminal and desktop-app sessions that load the hooks in `~/.claude/settings.json`. Turn it off with `alerts = false` under `[claude]` in `config.toml`.
+
+## Pomodoro
+
+Tap **Pomodoro** on the Timer page to switch from the plain timer. Start a focus session with the play button; when it ends, the board offers to start the break, and after the break the next session. The dots count sessions toward the long break, and the number beside them is how many you've finished today.
+
+- Tap *Focus*, *Short break* or *Long break* to jump to one. Only sessions that run to the end count.
+- Reset puts the current one back to its full time. A second reset starts the cycle over.
+- To switch back to the plain timer, reset first if one is running.
+
+```toml
+[pomodoro]
+focus = 25               # minutes, 1 to 180
+break = 5                # 1 to 60
+long_break = 15          # 1 to 120
+every = 4                # sessions before a long break, 2 to 8
+do_not_disturb = true    # no Windows notifications while a focus session runs
+```
+
+The board keeps the lengths, the mode and today's count, so Pomodoro works with the PC off. Do Not Disturb needs the companion; pausing or ending a session puts Windows back as it was.
+
+## Break reminders
+
+The board can suggest a break when you've been at the PC for a while. It's off until you turn it on, in `deskhub-config` or here:
+
+```toml
+[breaks]
+enabled = true
+every_minutes = 50       # 5 to 480
+away_minutes = 5         # this long without keyboard or mouse counts as a break
+snooze_minutes = 10
+text = "Stand up, stretch and drink some water"
+```
+
+The reminder is a card over the current page. *Done* starts the clock over and *Snooze* brings it back later. If you just walk away, it clears itself. It waits until a call or a [Pomodoro](#pomodoro) focus session is over. The companion only checks how long ago the last key press or mouse movement was, not what it was.
+
+## On air light
+
+While an app on your PC uses the microphone or camera, the board shows a red bar with the app's name in the margin above every page. It appears about two seconds after the app starts and goes away when the app is done.
+
+```toml
+[on_air]
+style = "bar"            # "bar" (default), "screen" or "none"
+do_not_disturb = false   # true: no Windows notifications until the app is done
+ignore = ["helldivers2"] # programs that don't count, without .exe
+```
+
+- `screen` turns the whole board red, as a sign for the room, and keeps it lit even during night hours. Tap it to go back to the bar until the next call.
+- `ignore` is for games that keep the microphone open the whole time you play.
+- `do_not_disturb` puts Windows back as it was afterwards. If Do Not Disturb was already on, it stays on. Windows has no official way for apps to set this, so a Windows update could break it; the light keeps working either way.
+
+The companion reads the same record Windows uses for the microphone icon in the taskbar. It only sees which app is using a device, and never opens the microphone or camera itself. Changes saved from `deskhub-config` apply right away.
 
 ## Shortcuts
 

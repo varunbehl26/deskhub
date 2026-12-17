@@ -137,6 +137,15 @@ do_not_disturb = false
 # Programs that don't count, such as games that keep the microphone open.
 ignore = []
 
+[breaks]
+# A reminder on the board after this many minutes at the PC. Time away from the
+# keyboard and mouse for away_minutes counts as a break and starts over.
+enabled = false
+every_minutes = 50
+away_minutes = 5
+snooze_minutes = 10
+text = "Stand up, stretch and drink some water"
+
 [pomodoro]
 # Minutes for each part of the Timer page's Pomodoro mode, and how many focus
 # sessions come before a long break. The board keeps these, so it works without the PC.

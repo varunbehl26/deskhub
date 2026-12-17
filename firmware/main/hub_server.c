@@ -563,6 +563,19 @@ static void on_pomodoro(const cJSON *m)
     display_unlock();
 }
 
+// Break reminder: {"type":"break","on":true,"minutes":52,"text":"Stand up...","snooze":10}.
+static void on_break(const cJSON *m)
+{
+    hub_break_t b = {0};
+    b.on = get_bool(m, "on");
+    b.minutes = get_small(m, "minutes");
+    b.snooze = get_small(m, "snooze");
+    copy_str(b.text, sizeof(b.text), m, "text");
+    display_lock();
+    ui_set_break(&b);
+    display_unlock();
+}
+
 // Microphone or camera in use: {"type":"on_air","on":true,"style":"bar","app":"Discord","mic":true,"cam":false}.
 static void on_on_air(const cJSON *m)
 {
@@ -681,6 +694,7 @@ static void on_text(int fd, char *text)
         else if (strcmp(type, "volume") == 0) on_volume(m);
         else if (strcmp(type, "on_air") == 0) on_on_air(m);
         else if (strcmp(type, "pomodoro") == 0) on_pomodoro(m);
+        else if (strcmp(type, "break") == 0) on_break(m);
         else if (strcmp(type, "ping") == 0) { /* keeps the link marked online */ }
         else ESP_LOGD(TAG, "unknown type %s", type);
     }

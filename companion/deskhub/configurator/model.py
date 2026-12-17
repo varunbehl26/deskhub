@@ -6,6 +6,7 @@ Only sections the page changed are rewritten; everything else is left as it was.
 import re
 
 import tomlkit
+from ..breaks import DEFAULTS as BREAKS, LIMITS as BREAK_LIMITS
 from ..media_server import configured_media
 from ..pages import (ALL_PAGES, GRID_COLS, GRID_ROWS, HOME_SIZES, HOME_WIDGETS, NAV_POSITIONS, NIGHT_STYLES,
                      PAGE_LABELS, PC_SLEEP_MODES, enabled_pages, grid_problem, home_grid, home_header,
@@ -53,6 +54,11 @@ SERVICES = {
     "on_air_style": ("on_air", "style", "bar"),
     "on_air_dnd": ("on_air", "do_not_disturb", False),
     "on_air_ignore": ("on_air", "ignore", []),
+    "breaks": ("breaks", "enabled", BREAKS["enabled"]),
+    "breaks_every": ("breaks", "every_minutes", BREAKS["every_minutes"]),
+    "breaks_away": ("breaks", "away_minutes", BREAKS["away_minutes"]),
+    "breaks_snooze": ("breaks", "snooze_minutes", BREAKS["snooze_minutes"]),
+    "breaks_text": ("breaks", "text", BREAKS["text"]),
     "pomodoro_focus": ("pomodoro", "focus", 25),
     "pomodoro_break": ("pomodoro", "break", 5),
     "pomodoro_long_break": ("pomodoro", "long_break", 15),
@@ -296,6 +302,9 @@ def problems(state: dict) -> dict[str, list[str]]:
         for key, lo, hi, what in (("calendar_days", 1, 60, "calendar days ahead"),
                                   ("idle_alert_seconds", 0, 3600, "seconds before a finished session alerts"),
                                   ("speedtest_hours", 0, 168, "hours between speed tests"),
+                                  ("breaks_every", *BREAK_LIMITS["every_minutes"], "minutes before a break reminder"),
+                                  ("breaks_away", *BREAK_LIMITS["away_minutes"], "minutes away that count as a break"),
+                                  ("breaks_snooze", *BREAK_LIMITS["snooze_minutes"], "snooze minutes"),
                                   *((f"pomodoro_{k}", *POMODORO_LIMITS[k][:2], f"Pomodoro {what}") for k, what in
                                     (("focus", "focus minutes"), ("break", "break minutes"),
                                      ("long_break", "long break minutes"), ("every", "sessions before a long break")))):

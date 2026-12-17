@@ -45,8 +45,6 @@ Ideas for Desk Hub, roughly in order of value. Each item notes how it would work
 
 - [ ] **Lyrics on the Media page.** Lines timed to the song that's playing, from LRCLIB (free, no key), with the current line highlighted. Plain lyrics when timed ones aren't available.
 
-- [ ] **Break reminders.** A nudge to stand up or drink water after a set time at the PC, measured from keyboard and mouse activity (`GetLastInputInfo`), so time away resets it. Snooze or Done on the board.
-
 
 ## Done
 
@@ -79,3 +77,4 @@ Ideas for Desk Hub, roughly in order of value. Each item notes how it would work
 - [x] Volume page: the PC's volume, a slider and mute button for each app using sound, and switching between output devices
 - [x] On air light: a red bar above every page (or a full red screen) while an app uses the microphone or camera, with Do Not Disturb for the call as an option
 - [x] Pomodoro on the Timer page: focus and break cycles with a long break every fourth, sessions finished today, and Do Not Disturb while focusing
+- [x] Break reminders: a nudge after a set time at the PC, with Snooze and Done, that starts over when you step away

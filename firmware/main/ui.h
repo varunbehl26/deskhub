@@ -39,6 +39,8 @@ void ui_set_net(const hub_net_t *n);
 void ui_set_github(const hub_github_t *g);
 // Pomodoro lengths in minutes, and sessions before a long break. Saved to NVS.
 void timer_set_pomodoro(int focus, int brk, int long_brk, int every);
+// Break reminder card with Snooze and Done.
+void ui_set_break(const hub_break_t *b);
 // Microphone or camera in use on the PC: a red bar over the page, or a full-screen sign.
 void ui_set_on_air(const hub_on_air_t *a);
 void ui_set_mixer(const hub_mixer_t *m);

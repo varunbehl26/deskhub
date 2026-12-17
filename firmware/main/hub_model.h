@@ -226,6 +226,14 @@ typedef struct {
     char ip[48];
 } hub_net_t;
 
+// A nudge to take a break.
+typedef struct {
+    bool on;
+    int minutes;        // at the PC so far
+    int snooze;         // minutes the Snooze button puts it off
+    char text[96];
+} hub_break_t;
+
 // An app on the PC is using the microphone or camera.
 typedef struct {
     bool on, mic, cam;

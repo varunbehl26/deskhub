@@ -57,7 +57,7 @@ async def run_briefly(c: Companion):
     c.cfg, c.tiles = {}, []
     c.power = c.servers = c.alerts = c.steam = c.github = c.net = None
     c.connected_once = False
-    c.stats_loop = c.media_loop = c.calendar_loop = c.claude_loop = c.on_air_loop = idle
+    c.stats_loop = c.media_loop = c.calendar_loop = c.claude_loop = c.on_air_loop = c.breaks_loop = idle
     c._start_mixer = lambda: None
     c.on_status = lambda connected, detail: said.append((connected, detail))
     handler = logging.Handler()

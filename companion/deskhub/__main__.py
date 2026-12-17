@@ -18,6 +18,7 @@ import websockets
 
 from . import audio_state, mixer, pomodoro
 from .antigravity_usage import AntigravityUsage, antigravity_installed
+from .breaks import Breaks
 from .calendar_feed import fetch_events
 from .claude_alerts import ClaudeAlerts
 from .claude_usage import ClaudeUsage
@@ -47,6 +48,7 @@ GITHUB_TICK_S = 30
 MIXER_TICK_S = 1
 ON_AIR_TICK_S = 1
 FOCUS_GRACE_S = 5
+BREAKS_TICK_S = 5
 
 
 LOG_FILE = pathlib.Path.home() / ".deskhub" / "companion.log"
@@ -142,6 +144,8 @@ class Companion:
         self.on_air = OnAir()
         self.on_air_msg = None
         self.dnd = DoNotDisturb()
+        self.breaks = Breaks()
+        self.break_msg = None
         self.focus_until = 0.0      # while the board runs a Pomodoro focus session
         self.events: list[dict] = []
         self.claude_msg = None
@@ -341,6 +345,20 @@ class Companion:
         await self.on_audio_thread(self.dnd.hold, "focus", self.focusing and pomodoro.quiet(self.cfg))
         if msg != self.on_air_msg:
             self.on_air_msg = msg
+            await self.send(msg)
+
+    async def breaks_loop(self):
+        while True:
+            try:
+                await self.refresh_breaks()
+            except Exception as e:
+                log.warning("break reminder failed: %s", e)
+            await asyncio.sleep(BREAKS_TICK_S)
+
+    async def refresh_breaks(self):
+        msg = self.breaks.poll(self.cfg, busy=self.on_air.live or self.focusing)
+        if msg != self.break_msg:
+            self.break_msg = msg
             await self.send(msg)
 
     @property
@@ -583,6 +601,9 @@ class Companion:
                 self.alerts.dismiss(sid)
             elif action == "focus":
                 await asyncio.to_thread(self.alerts.focus, sid)
+        elif kind == "break_action":
+            self.breaks.answer(str(msg.get("action", "")), self.cfg)
+            await self.refresh_breaks()
         elif kind == "focus":
             # "left" ends it even if the board drops off before saying so.
             left = float(msg.get("left", 0)) + FOCUS_GRACE_S if msg.get("on") else 0
@@ -639,6 +660,8 @@ class Companion:
                 await self.send(self.mixer_msg)
             if self.on_air_msg:
                 await self.send(self.on_air_msg)
+            if self.break_msg:
+                await self.send(self.break_msg)
             await self.send(self.events_message())
             if self.claude_msg:
                 await self.send(self.claude_msg)
@@ -685,6 +708,7 @@ class Companion:
             asyncio.create_task(self.tiles_loop())
         self._start_mixer()
         asyncio.create_task(self.on_air_loop())
+        asyncio.create_task(self.breaks_loop())
         if self.alerts:
             asyncio.create_task(self.alerts_loop())
         if "printer" in enabled_pages(self.cfg):

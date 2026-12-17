@@ -38,7 +38,7 @@ The board runs custom firmware (ESP-IDF + LVGL). A small Python app on your Wind
 - [Customizing Home](#customizing-home)
 - [3D printer](#3d-printer)
 - [Claude Code usage](#claude-code-usage), [Codex](#codex), [Antigravity](#antigravity) and [Waiting alerts](#waiting-alerts)
-- [Pomodoro](#pomodoro) and [On air light](#on-air-light)
+- [Pomodoro](#pomodoro), [Break reminders](#break-reminders) and [On air light](#on-air-light)
 - [Shortcuts](#shortcuts)
 - [Troubleshooting](#troubleshooting)
 - [How it works](#how-it-works)
@@ -67,6 +67,7 @@ Home is a 5 × 3 grid you arrange yourself, with widgets in the sizes you choose
 
 - [Waiting alerts](#waiting-alerts) show when a Claude Code session needs a permission or a reply.
 - A red [on air light](#on-air-light) shows while an app uses your microphone or camera.
+- [Break reminders](#break-reminders) suggest standing up after a long stretch at the PC (optional).
 - The board goes dark or shows a dim clock while the PC's screen sleeps or during night hours ([When the PC sleeps](#when-the-pc-sleeps)).
 - New firmware goes over Wi-Fi and installs only after you tap the board ([Updating the firmware](#updating-the-firmware)).
 - The companion can start hidden with Windows, with an icon in the notification area ([Start the companion with Windows](#start-the-companion-with-windows)).
@@ -697,6 +698,21 @@ do_not_disturb = true    # no Windows notifications while a focus session runs
 ```
 
 The board keeps the lengths, the mode and today's count, so Pomodoro works with the PC off. Do Not Disturb needs the companion; pausing or ending a session puts Windows back as it was.
+
+## Break reminders
+
+The board can suggest a break when you've been at the PC for a while. It's off until you turn it on, in `deskhub-config` or here:
+
+```toml
+[breaks]
+enabled = true
+every_minutes = 50       # 5 to 480
+away_minutes = 5         # this long without keyboard or mouse counts as a break
+snooze_minutes = 10
+text = "Stand up, stretch and drink some water"
+```
+
+The reminder is a card over the current page. *Done* starts the clock over and *Snooze* brings it back later. If you just walk away, it clears itself. It waits until a call or a [Pomodoro](#pomodoro) focus session is over. The companion only checks how long ago the last key press or mouse movement was, not what it was.
 
 ## On air light
 

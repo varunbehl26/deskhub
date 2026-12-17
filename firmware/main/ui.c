@@ -774,6 +774,7 @@ static void tick_cb(lv_timer_t *t)
         github_page_refresh();
         volume_refresh();
         on_air_refresh();
+        break_refresh();
         if (pc) timer_pc_online();
     }
     lv_obj_set_style_text_color(s_pc_icon, lv_color_hex(pc ? COL_GOOD : COL_DIM), 0);

@@ -39,8 +39,6 @@ Ideas for Desk Hub, roughly in order of value. Each item notes how it would work
 
 ## Day-to-day polish
 
-- [ ] **Volume mixer.** A slider and mute button for each app making sound (game, Discord, Spotify, browser), and a switch between output devices such as headphones and speakers. The companion uses the Windows audio session API (pycaw) and changes the default device through the policy config interface. Could be a page of its own or part of Media.
-
 - [ ] **"On air" light.** When any app is using the camera or microphone (Windows records this under `CapabilityAccessManager\ConsentStore`), the board shows a red ON AIR bar with the app's name, or turns fully red as a sign for the room. Optionally turns on Windows Do Not Disturb for the call.
 
 - [ ] **Frame rate while gaming.** FPS, 1% lows and frame time on the Stats page and the Games widget while a game runs, from PresentMon (Intel's open tool, which works with any GPU).
@@ -81,3 +79,4 @@ Ideas for Desk Hub, roughly in order of value. Each item notes how it would work
 - [x] GitHub repository with CI: the firmware builds with ESP-IDF 5.5 and the companion tests run on Windows
 - [x] GitHub contribution chart: a Home widget with the last year of contributions, today outlined, the total and the streak, set up with `deskhub-setup github`
 - [x] GitHub page: the year's chart with labels, contributions by kind, current and longest streak, this week vs last by day, and top repositories
+- [x] Volume page: the PC's volume, a slider and mute button for each app using sound, and switching between output devices

@@ -240,7 +240,7 @@ action = "lock"
 # order. Without this block every page except "printer" and "games" is shown;
 # "printer" is added by itself once a printer is configured and "games" when Steam is
 # installed. Add "github" for the GitHub page.
-enabled = ["home", "stats", "ai", "calendar", "weather", "media", "printer", "timer", "games", "internet", "shortcuts"]
+enabled = ["home", "stats", "ai", "calendar", "weather", "media", "printer", "timer", "games", "internet", "volume", "shortcuts"]
 
 [display]
 # What the board does while the PC's display is asleep: "screen_off" (screen dark,

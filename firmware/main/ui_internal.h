@@ -86,7 +86,7 @@ void ui_send_server(const char *cmd, int value);
 void ui_show_page(int page);
 
 enum { PAGE_HOME, PAGE_STATS, PAGE_CLAUDE, PAGE_CALENDAR, PAGE_WEATHER, PAGE_MEDIA, PAGE_PRINTER, PAGE_SHORTCUTS, PAGE_TIMER, PAGE_GAMES, PAGE_NETWORK,
-       PAGE_GITHUB, PAGE_COUNT };
+       PAGE_GITHUB, PAGE_VOLUME, PAGE_COUNT };
 
 // Pages shown in the rail (bit per PAGE_*). Home is always on.
 extern uint32_t g_pages_mask;
@@ -195,6 +195,9 @@ void github_place_months(lv_obj_t *const *labels, lv_obj_t *chart, int y, bool s
 void github_fmt_count(char *buf, size_t n, int v);   // "1,019"
 void github_page_create(lv_obj_t *page);
 void github_page_refresh(void);
+extern hub_mixer_t g_mixer;
+void volume_page_create(lv_obj_t *page);
+void volume_refresh(void);
 void net_refresh_live(void);   // the "Now" line, on each stats message
 void stats_set_view(int view);          // 0 = PC, 1 = Internet
 void stats_set_net_enabled(bool on);

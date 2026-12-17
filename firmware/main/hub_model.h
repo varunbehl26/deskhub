@@ -225,3 +225,30 @@ typedef struct {
     time_t speed_at;
     char ip[48];
 } hub_net_t;
+
+// Volume mixer: the PC's output, the apps making sound and the devices to choose from.
+#define HUB_MIX_APPS 8
+#define HUB_MIX_DEVICES 6
+typedef struct {
+    int id;             // echoed back with a command; 0 is the output's own volume
+    char name[32];
+    int vol;            // 0-100
+    bool mute;
+    bool active;        // playing right now
+} hub_mix_app_t;
+
+typedef struct {
+    int id;
+    char name[48];
+    bool on;            // the one Windows plays through
+} hub_mix_device_t;
+
+typedef struct {
+    bool valid;         // a volume message has arrived
+    bool found;         // the PC has an output device
+    int vol;
+    bool mute;
+    int app_count, device_count;
+    hub_mix_app_t apps[HUB_MIX_APPS];
+    hub_mix_device_t devices[HUB_MIX_DEVICES];
+} hub_mixer_t;

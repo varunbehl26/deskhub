@@ -54,6 +54,7 @@ The board runs custom firmware (ESP-IDF + LVGL). A small Python app on your Wind
 | Calendar | Up to 16 upcoming events, grouped by day, from the next 7 days or as many as you set | companion, from Google, Apple iCloud, Outlook or any ICS feed |
 | Weather | Current conditions, the next 24 hours and 6 days | the board itself, from [Open-Meteo](https://open-meteo.com) |
 | Media | Whatever Windows lists as playing (Spotify, YouTube in a browser, VLC…) with the cover, a seek bar and controls; with nothing playing on the PC, what plays on your [Plex or Jellyfin server](#plex-and-jellyfin) | companion |
+| Volume | Your PC's volume, a slider and mute button for each app using sound, and a tap to switch between speakers, headphones and other outputs | companion |
 | Shortcuts | Up to 16 buttons: key combos, apps, folders, URLs, volume, media, lock PC | companion |
 | 3D printer | Print state, progress, temperatures and filament colors for up to 4 printers: Bambu Lab, Klipper, Prusa, OctoPrint, Flashforge, Elegoo, Snapmaker, Anycubic, Creality (optional) | companion, over the local network (Bambu also through its cloud) |
 | Games | The Steam game you're playing with its cover and session time, your five most recent games, and a tap to launch one (optional) | companion, from Steam's local files |
@@ -261,11 +262,11 @@ Home is always shown. To hide other pages, list the ones you want in `companion/
 
 ```toml
 [pages]
-enabled = ["home", "stats", "ai", "calendar", "weather", "media", "printer", "timer", "games", "internet", "shortcuts"]
+enabled = ["home", "stats", "ai", "calendar", "weather", "media", "printer", "timer", "games", "internet", "volume", "shortcuts"]
 nav = "left"   # where the navigation bar goes: "left" (default), "right" or "bottom"
 ```
 
-Remove a name to hide that page, or move it to move its tab (`"network"` is also accepted for `"internet"`). Without a `[pages]` block everything is shown except the 3D printer page, which turns on by itself once you add a printer, the Games page, which turns on when Steam is installed, and the GitHub page, which turns on when its widget is on Home. Add `"github"` to the list for the [GitHub page](#github-contributions). Without a list the tabs go in the order above, with Shortcuts last. Setup asks about each page too (the *Pages* step); it keeps your order and adds pages you turn on at the end. The companion sends the list to the board every time it connects, so restart the companion after editing. Changing `nav` restarts the board once so every page is laid out for the new space.
+Remove a name to hide that page, or move it to move its tab (`"network"` is also accepted for `"internet"`). Without a `[pages]` block everything is shown except the 3D printer page, which turns on by itself once you add a printer, the Games page, which turns on when Steam is installed, and the GitHub page, which turns on when its widget is on Home. Add `"github"` to the list for the [GitHub page](#github-contributions). Add `"volume"` if your list is from before version 0.3.0 and you want the volume mixer. Without a list the tabs go in the order above, with Shortcuts last. Setup asks about each page too (the *Pages* step); it keeps your order and adds pages you turn on at the end. The companion sends the list to the board every time it connects, so restart the companion after editing. Changing `nav` restarts the board once so every page is laid out for the new space.
 
 ## When the PC sleeps
 

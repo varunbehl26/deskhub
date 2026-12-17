@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import websockets
 
-from . import audio_state
+from . import audio_state, mixer
 from .antigravity_usage import AntigravityUsage, antigravity_installed
 from .calendar_feed import fetch_events
 from .claude_alerts import ClaudeAlerts
@@ -42,6 +42,7 @@ STEAM_KEEPALIVE_S = 60
 NET_TICK_S = 2
 SPEEDTEST_MIN_GAP_S = 120
 GITHUB_TICK_S = 30
+MIXER_TICK_S = 1
 
 
 LOG_FILE = pathlib.Path.home() / ".deskhub" / "companion.log"
@@ -132,6 +133,8 @@ class Companion:
         # Core Audio calls need COM, so they run on one dedicated thread.
         self.audio_pool = ThreadPoolExecutor(1, thread_name_prefix="audio", initializer=audio_state.com_thread)
         self.lit_msg = None
+        self.mixer_msg = None
+        self.mixer_task = None
         self.events: list[dict] = []
         self.claude_msg = None
         self._init_ai(cfg)
@@ -286,6 +289,30 @@ class Companion:
         msg = lit_message(self.tiles, states)
         if msg != self.lit_msg:
             self.lit_msg = msg
+            await self.send(msg)
+
+    def _start_mixer(self):
+        """Run the mixer loop while the Volume page is on."""
+        wanted = "volume" in enabled_pages(self.cfg)
+        if wanted and self.mixer_task is None:
+            self.mixer_task = asyncio.create_task(self.mixer_loop())
+        elif not wanted and self.mixer_task is not None:
+            self.mixer_task.cancel()
+            self.mixer_task = self.mixer_msg = None
+
+    async def mixer_loop(self):
+        while True:
+            await self.refresh_mixer()
+            await asyncio.sleep(MIXER_TICK_S)
+
+    async def refresh_mixer(self):
+        try:
+            msg = await asyncio.get_running_loop().run_in_executor(self.audio_pool, mixer.read)
+        except Exception as e:
+            log.debug("volume mixer failed: %s", e)
+            return
+        if msg != self.mixer_msg:
+            self.mixer_msg = msg
             await self.send(msg)
 
     async def claude_loop(self):
@@ -443,6 +470,7 @@ class Companion:
             if self.net:
                 self._start_net()
         if "pages" in changed:
+            self._start_mixer()
             # Pages whose data comes from loops started at launch.
             added = set(enabled_pages(cfg)) - set(enabled_pages(old))
             needs = sorted(added & {"printer", "games", "github"})
@@ -511,6 +539,12 @@ class Companion:
                 self.alerts.dismiss(sid)
             elif action == "focus":
                 await asyncio.to_thread(self.alerts.focus, sid)
+        elif kind == "volume":
+            cmd = str(msg.get("cmd", ""))
+            await asyncio.get_running_loop().run_in_executor(
+                self.audio_pool, mixer.command, cmd, int(msg.get("id", -1)), int(msg.get("value", 0)))
+            if cmd != "set":    # a drag sends many; the loop picks up where it ends
+                await self.refresh_mixer()
         elif kind == "speedtest" and self.net:
             asyncio.create_task(self.speedtest())
         elif kind == "steam_launch" and self.steam:
@@ -553,6 +587,8 @@ class Companion:
             await self.send(hub_view(self.tiles))
             if self.lit_msg:
                 await self.send(self.lit_msg)
+            if self.mixer_msg:
+                await self.send(self.mixer_msg)
             await self.send(self.events_message())
             if self.claude_msg:
                 await self.send(self.claude_msg)
@@ -597,6 +633,7 @@ class Companion:
         if any(t["state"] for t in self.tiles):
             self.tiles_loop_on = True
             asyncio.create_task(self.tiles_loop())
+        self._start_mixer()
         if self.alerts:
             asyncio.create_task(self.alerts_loop())
         if "printer" in enabled_pages(self.cfg):

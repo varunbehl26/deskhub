@@ -299,7 +299,7 @@ static void on_printer(const cJSON *m)
 static void on_layout(const cJSON *m)
 {
     static const char *names[] = {"home", "stats", "ai", "calendar", "weather", "media", "printer", "shortcuts", "timer", "games", "network",
-                                  "github"};
+                                  "github", "volume"};
     uint32_t mask = 1; // Home is always shown
     uint8_t order[32];
     int n = 0;
@@ -548,6 +548,38 @@ static void on_tile_state(const cJSON *m)
     display_unlock();
 }
 
+// Volume mixer: {"type":"volume","found":true,"vol":40,"mute":false,
+// "apps":[{"id":1,"name":"Spotify","vol":80,"mute":false,"active":true}],"devices":[{"id":2,"name":"Headphones","on":true}]}.
+static void on_volume(const cJSON *m)
+{
+    static hub_mixer_t x;
+    memset(&x, 0, sizeof(x));
+    x.valid = true;
+    x.found = get_bool(m, "found");
+    x.vol = (int)get_num(m, "vol", 0);
+    x.mute = get_bool(m, "mute");
+    const cJSON *it;
+    cJSON_ArrayForEach(it, cJSON_GetObjectItemCaseSensitive(m, "apps")) {
+        if (x.app_count >= HUB_MIX_APPS) break;
+        hub_mix_app_t *a = &x.apps[x.app_count++];
+        a->id = (int)get_num(it, "id", 0);
+        copy_str(a->name, sizeof(a->name), it, "name");
+        a->vol = (int)get_num(it, "vol", 0);
+        a->mute = get_bool(it, "mute");
+        a->active = get_bool(it, "active");
+    }
+    cJSON_ArrayForEach(it, cJSON_GetObjectItemCaseSensitive(m, "devices")) {
+        if (x.device_count >= HUB_MIX_DEVICES) break;
+        hub_mix_device_t *d = &x.devices[x.device_count++];
+        d->id = (int)get_num(it, "id", 0);
+        copy_str(d->name, sizeof(d->name), it, "name");
+        d->on = get_bool(it, "on");
+    }
+    display_lock();
+    ui_set_mixer(&x);
+    display_unlock();
+}
+
 // Agent waiting for the user: {"type":"alert","id":..,"kind":..,"title":..} or {"type":"alert","clear":true}.
 static void on_alert(const cJSON *m)
 {
@@ -615,6 +647,7 @@ static void on_text(int fd, char *text)
         else if (strcmp(type, "steam") == 0) on_steam(m);
         else if (strcmp(type, "net") == 0 || strcmp(type, "internet") == 0) on_net(m);
         else if (strcmp(type, "github") == 0) on_github(m);
+        else if (strcmp(type, "volume") == 0) on_volume(m);
         else if (strcmp(type, "ping") == 0) { /* keeps the link marked online */ }
         else ESP_LOGD(TAG, "unknown type %s", type);
     }

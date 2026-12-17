@@ -10,6 +10,10 @@ Group bullets under Added, Changed, Fixed or Removed, written for people using t
 
 ## [Unreleased]
 
+### Added
+
+- Volume page: the PC's volume, a slider and mute button for each app using sound, and a tap to switch between outputs such as headphones and speakers. If your `config.toml` lists its pages, add `"volume"` or turn it on from the settings page. Needs new firmware.
+
 ## [0.2.0] - 2026-12-14
 
 ### Added

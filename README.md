@@ -38,7 +38,7 @@ The board runs custom firmware (ESP-IDF + LVGL). A small Python app on your Wind
 - [Customizing Home](#customizing-home)
 - [3D printer](#3d-printer)
 - [Claude Code usage](#claude-code-usage), [Codex](#codex), [Antigravity](#antigravity) and [Waiting alerts](#waiting-alerts)
-- [On air light](#on-air-light)
+- [Pomodoro](#pomodoro) and [On air light](#on-air-light)
 - [Shortcuts](#shortcuts)
 - [Troubleshooting](#troubleshooting)
 - [How it works](#how-it-works)
@@ -60,7 +60,7 @@ The board runs custom firmware (ESP-IDF + LVGL). A small Python app on your Wind
 | 3D printer | Print state, progress, temperatures and filament colors for up to 4 printers: Bambu Lab, Klipper, Prusa, OctoPrint, Flashforge, Elegoo, Snapmaker, Anycubic, Creality (optional) | companion, over the local network (Bambu also through its cloud) |
 | Games | The Steam game you're playing with its cover and session time, your five most recent games, and a tap to launch one (optional) | companion, from Steam's local files |
 | Stats: Internet view | Online status, latency, jitter and packet loss with a one-minute chart, uptime and the last drop, data used today and this month, and an on-demand speed test | companion |
-| Timer | Countdown with presets from 1 to 45 minutes, pause and reset, and a full-screen "Time's up" card. The time left shows on its sidebar tab | the board itself, works without the PC |
+| Timer | Countdown with presets from 1 to 45 minutes, pause and reset, and a full-screen "Time's up" card. The time left shows on its sidebar tab. [Pomodoro](#pomodoro) mode steps through focus sessions and breaks | the board itself, works without the PC |
 | GitHub | Your contribution chart for the whole year with month and weekday labels, contributions by kind, your current and longest streak and best day, this week against last week day by day, and your top repositories by commits; plus a Home widget (optional) | companion, from GitHub's API with your token |
 
 Home is a 5 × 3 grid you arrange yourself, with widgets in the sizes you choose ([Customizing Home](#customizing-home)). Beyond the pages:
@@ -678,6 +678,25 @@ uv run python install_claude.py hooks
 This copies a small `hook_bridge.py` to `~/.deskhub/` and appends hooks to `~/.claude/settings.json` (after backing it up). Your existing hooks are left alone. `uv run python install_claude.py hooks --remove` deletes only the ones it added, and `install_claude.py` on its own installs both the status line and the hooks. Restart sessions that were already open.
 
 Privacy: the hooks store only the session state, the project folder name and Claude's notification text (like "Claude needs your permission to use Bash") in `~/.deskhub/claude_sessions/`. Prompts and tool input are never read or saved. It works for terminal and desktop-app sessions that load the hooks in `~/.claude/settings.json`. Turn it off with `alerts = false` under `[claude]` in `config.toml`.
+
+## Pomodoro
+
+Tap **Pomodoro** on the Timer page to switch from the plain timer. Start a focus session with the play button; when it ends, the board offers to start the break, and after the break the next session. The dots count sessions toward the long break, and the number beside them is how many you've finished today.
+
+- Tap *Focus*, *Short break* or *Long break* to jump to one. Only sessions that run to the end count.
+- Reset puts the current one back to its full time. A second reset starts the cycle over.
+- To switch back to the plain timer, reset first if one is running.
+
+```toml
+[pomodoro]
+focus = 25               # minutes, 1 to 180
+break = 5                # 1 to 60
+long_break = 15          # 1 to 120
+every = 4                # sessions before a long break, 2 to 8
+do_not_disturb = true    # no Windows notifications while a focus session runs
+```
+
+The board keeps the lengths, the mode and today's count, so Pomodoro works with the PC off. Do Not Disturb needs the companion; pausing or ending a session puts Windows back as it was.
 
 ## On air light
 

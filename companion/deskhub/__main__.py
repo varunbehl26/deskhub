@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import websockets
 
-from . import audio_state, mixer
+from . import audio_state, mixer, pomodoro
 from .antigravity_usage import AntigravityUsage, antigravity_installed
 from .calendar_feed import fetch_events
 from .claude_alerts import ClaudeAlerts
@@ -46,6 +46,7 @@ SPEEDTEST_MIN_GAP_S = 120
 GITHUB_TICK_S = 30
 MIXER_TICK_S = 1
 ON_AIR_TICK_S = 1
+FOCUS_GRACE_S = 5
 
 
 LOG_FILE = pathlib.Path.home() / ".deskhub" / "companion.log"
@@ -141,6 +142,7 @@ class Companion:
         self.on_air = OnAir()
         self.on_air_msg = None
         self.dnd = DoNotDisturb()
+        self.focus_until = 0.0      # while the board runs a Pomodoro focus session
         self.events: list[dict] = []
         self.claude_msg = None
         self._init_ai(cfg)
@@ -322,19 +324,28 @@ class Companion:
             await self.send(msg)
 
     async def on_air_loop(self):
-        """Microphone or camera in use. Reads the settings each time, so they apply on save."""
+        """Microphone or camera in use, and Do Not Disturb for calls and focus sessions."""
         await self.on_audio_thread(self.dnd.recover)
         while True:
             try:
-                msg = await asyncio.to_thread(self.on_air.poll, self.cfg)
-                quiet = bool((self.cfg.get("on_air") or {}).get("do_not_disturb", False))
-                await self.on_audio_thread(self.dnd.hold, "call", quiet and self.on_air.live)
-                if msg != self.on_air_msg:
-                    self.on_air_msg = msg
-                    await self.send(msg)
+                await self.refresh_on_air()
             except Exception as e:
                 log.warning("on air check failed: %s", e)
             await asyncio.sleep(ON_AIR_TICK_S)
+
+    async def refresh_on_air(self):
+        # Reads the settings each time, so they apply as soon as they're saved.
+        msg = await asyncio.to_thread(self.on_air.poll, self.cfg)
+        quiet = bool((self.cfg.get("on_air") or {}).get("do_not_disturb", False))
+        await self.on_audio_thread(self.dnd.hold, "call", quiet and self.on_air.live)
+        await self.on_audio_thread(self.dnd.hold, "focus", self.focusing and pomodoro.quiet(self.cfg))
+        if msg != self.on_air_msg:
+            self.on_air_msg = msg
+            await self.send(msg)
+
+    @property
+    def focusing(self) -> bool:
+        return time.monotonic() < self.focus_until
 
     def on_audio_thread(self, fn, *args):
         return asyncio.get_running_loop().run_in_executor(self.audio_pool, fn, *args)
@@ -517,6 +528,8 @@ class Companion:
                 self._init_ai(cfg)
                 self.claude_msg = await asyncio.to_thread(self.ai_snapshot)
                 await self.send(self.claude_msg)
+            if pomodoro.message(cfg) != pomodoro.message(old):
+                await self.send(pomodoro.message(cfg))
             old_cc, new_cc = old.get("claude") or {}, cfg.get("claude") or {}
             if self.alerts and new_cc.get("alerts", True):
                 self.alerts.idle_after = float(new_cc.get("idle_alert_seconds", 30))
@@ -570,6 +583,10 @@ class Companion:
                 self.alerts.dismiss(sid)
             elif action == "focus":
                 await asyncio.to_thread(self.alerts.focus, sid)
+        elif kind == "focus":
+            # "left" ends it even if the board drops off before saying so.
+            left = float(msg.get("left", 0)) + FOCUS_GRACE_S if msg.get("on") else 0
+            self.focus_until = time.monotonic() + left
         elif kind == "volume":
             cmd = str(msg.get("cmd", ""))
             await self.on_audio_thread(mixer.command, cmd, int(msg.get("id", -1)), int(msg.get("value", 0)))
@@ -617,6 +634,7 @@ class Companion:
             await self.send(hub_view(self.tiles))
             if self.lit_msg:
                 await self.send(self.lit_msg)
+            await self.send(pomodoro.message(self.cfg))
             if self.mixer_msg:
                 await self.send(self.mixer_msg)
             if self.on_air_msg:

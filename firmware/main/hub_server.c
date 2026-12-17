@@ -548,6 +548,21 @@ static void on_tile_state(const cJSON *m)
     display_unlock();
 }
 
+// Range-checked as a double: casting an out-of-range one to int is undefined.
+static int get_small(const cJSON *m, const char *key)
+{
+    double v = get_num(m, key, 0);
+    return v >= 0 && v <= 10000 ? (int)v : 0;
+}
+
+// Pomodoro lengths in minutes: {"type":"pomodoro","focus":25,"break":5,"long_break":15,"every":4}.
+static void on_pomodoro(const cJSON *m)
+{
+    display_lock();
+    timer_set_pomodoro(get_small(m, "focus"), get_small(m, "break"), get_small(m, "long_break"), get_small(m, "every"));
+    display_unlock();
+}
+
 // Microphone or camera in use: {"type":"on_air","on":true,"style":"bar","app":"Discord","mic":true,"cam":false}.
 static void on_on_air(const cJSON *m)
 {
@@ -665,6 +680,7 @@ static void on_text(int fd, char *text)
         else if (strcmp(type, "github") == 0) on_github(m);
         else if (strcmp(type, "volume") == 0) on_volume(m);
         else if (strcmp(type, "on_air") == 0) on_on_air(m);
+        else if (strcmp(type, "pomodoro") == 0) on_pomodoro(m);
         else if (strcmp(type, "ping") == 0) { /* keeps the link marked online */ }
         else ESP_LOGD(TAG, "unknown type %s", type);
     }

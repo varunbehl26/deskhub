@@ -149,6 +149,8 @@ void shortcuts_set_online(bool online);
 void ui_send_media(const char *cmd, int value);
 
 void timer_page_create(lv_obj_t *page);
+void timer_pc_online(void);    // tells a new connection whether a focus session runs
+void timer_minute(void);
 lv_font_t *ui_timer_font(void);
 // Show text (e.g. a countdown) on a rail tab instead of its icon; NULL restores the icon.
 void ui_rail_set_text(int page, const char *text);

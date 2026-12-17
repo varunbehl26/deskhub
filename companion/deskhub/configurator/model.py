@@ -12,6 +12,7 @@ from ..pages import (ALL_PAGES, GRID_COLS, GRID_ROWS, HOME_SIZES, HOME_WIDGETS, 
                      nav_position, night_schedule, night_style, normalize_page, normalize_sleep_mode,
                      normalize_widget, pc_sleep_mode, screen_off_minutes)
 from ..on_air import STYLES as ON_AIR_STYLES
+from ..pomodoro import LIMITS as POMODORO_LIMITS
 from ..shortcuts import ACTIONS, MAX_TILES, STATE_CHOICES, combo_problem, raw_tiles
 from ..shortcuts_cli import ACTIONS as ACTION_HELP, DEFAULT_ICON, ICONS
 
@@ -52,6 +53,11 @@ SERVICES = {
     "on_air_style": ("on_air", "style", "bar"),
     "on_air_dnd": ("on_air", "do_not_disturb", False),
     "on_air_ignore": ("on_air", "ignore", []),
+    "pomodoro_focus": ("pomodoro", "focus", 25),
+    "pomodoro_break": ("pomodoro", "break", 5),
+    "pomodoro_long_break": ("pomodoro", "long_break", 15),
+    "pomodoro_every": ("pomodoro", "every", 4),
+    "pomodoro_dnd": ("pomodoro", "do_not_disturb", True),
 }
 
 
@@ -289,7 +295,10 @@ def problems(state: dict) -> dict[str, list[str]]:
             errs.append(f"on air light: {', '.join(ON_AIR_STYLES)}")
         for key, lo, hi, what in (("calendar_days", 1, 60, "calendar days ahead"),
                                   ("idle_alert_seconds", 0, 3600, "seconds before a finished session alerts"),
-                                  ("speedtest_hours", 0, 168, "hours between speed tests")):
+                                  ("speedtest_hours", 0, 168, "hours between speed tests"),
+                                  *((f"pomodoro_{k}", *POMODORO_LIMITS[k][:2], f"Pomodoro {what}") for k, what in
+                                    (("focus", "focus minutes"), ("break", "break minutes"),
+                                     ("long_break", "long break minutes"), ("every", "sessions before a long break")))):
             v = _svc_value(s, key, SERVICES[key][2])
             if isinstance(v, bool) or not isinstance(v, (int, float)) or not lo <= v <= hi:
                 errs.append(f"{what}: a number from {lo} to {hi}")

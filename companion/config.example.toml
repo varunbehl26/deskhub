@@ -137,6 +137,16 @@ do_not_disturb = false
 # Programs that don't count, such as games that keep the microphone open.
 ignore = []
 
+[pomodoro]
+# Minutes for each part of the Timer page's Pomodoro mode, and how many focus
+# sessions come before a long break. The board keeps these, so it works without the PC.
+focus = 25
+break = 5
+long_break = 15
+every = 4
+# Turn on Windows Do Not Disturb while a focus session runs.
+do_not_disturb = true
+
 [ai]
 # Which coding agent the AI page shows: "auto", "claude", "codex" or "antigravity".
 # "auto" picks whichever you used most recently (Claude Code if none have been used).

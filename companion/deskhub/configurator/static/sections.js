@@ -482,6 +482,13 @@ function renderServices() {
       placeholder: "helldivers2, obs64", spellcheck: "false",
       onchange: (e) => setSvc("on_air_ignore", e.target.value.split(",").map((x) => x.trim()).filter(Boolean)) }),
       "Program names separated by commas, for games that keep the microphone open.")),
+    h("h3", {}, "Pomodoro (on the Timer page)"),
+    h("div", { class: "form-row" },
+      field("Focus minutes", number("pomodoro_focus", 1, 180)),
+      field("Break minutes", number("pomodoro_break", 1, 60)),
+      field("Long break minutes", number("pomodoro_long_break", 1, 120)),
+      field("Sessions before a long break", number("pomodoro_every", 2, 8))),
+    check("Turn on Windows Do Not Disturb during focus sessions", "pomodoro_dnd"),
     h("h3", {}, "Internet"),
     h("label", { class: "toggle" },
       h("input", { type: "checkbox", checked: s.internet, onchange: (e) => update(() => {

@@ -56,7 +56,7 @@ lv_obj_t *home_claude_card(void)
 {
     return s_cl_card;
 }
-static lv_obj_t *s_pr_name, *s_pr_state, *s_pr_file, *s_pr_bar, *s_pr_info;
+static lv_obj_t *s_pr_name, *s_pr_state, *s_pr_file, *s_pr_bar, *s_pr_info, *s_pr_done;
 
 // The media widget shows the PC, or the media server's session while the PC is idle.
 static bool home_shows_server(void)
@@ -481,6 +481,7 @@ static void create_printer(lv_obj_t *page)
     lv_obj_set_pos(s_pr_bar, 0, UI_COMPACT ? 50 : 54);
     s_pr_info = ui_label(c, g_font_14, COL_MUTED, "");
     lv_obj_set_pos(s_pr_info, 0, UI_COMPACT ? 64 : 70);
+    s_pr_done = ui_label(c, g_font_14, COL_TEXT, "");
     s_w[W_PRINTER] = c;
 }
 
@@ -503,6 +504,7 @@ static void layout_printer(int w, int h)
     lv_obj_set_pos(s_pr_file, 0, top);
     lv_obj_set_pos(s_pr_bar, 0, top + file_h + 4);
     lv_obj_set_pos(s_pr_info, 0, info_y);
+    lv_obj_align(s_pr_done, LV_ALIGN_TOP_RIGHT, 0, info_y);
 }
 
 // ---- game (Steam) ---------------------------------------------------------
@@ -1363,13 +1365,14 @@ void home_refresh_printer(void)
         lv_label_set_text(s_pr_file, "No printer connected");
         lv_bar_set_value(s_pr_bar, 0, LV_ANIM_OFF);
         lv_label_set_text(s_pr_info, "");
+        lv_label_set_text(s_pr_done, "");
         return;
     }
     bool running = !strcmp(p->state, "RUNNING") || !strcmp(p->state, "PAUSE") || !strcmp(p->state, "PREPARE");
     bool done = !strcmp(p->state, "FINISH");
     uint32_t color = !strcmp(p->state, "PAUSE") ? COL_WARN : !strcmp(p->state, "FAILED") ? COL_BAD
                      : done ? COL_GOOD : running ? COL_ACCENT : COL_DIM;
-    char buf[64];
+    char buf[64], finish[32] = "";
     snprintf(buf, sizeof(buf), "%s  \xE2\x80\xA2  %s", p->name[0] ? p->name : p->model,
              !strcmp(p->state, "RUNNING") ? "Printing" : !strcmp(p->state, "PAUSE") ? "Paused"
              : !strcmp(p->state, "PREPARE") ? "Preparing" : done ? "Finished"
@@ -1384,12 +1387,14 @@ void home_refresh_printer(void)
         int m = p->remaining_min;
         if (m >= 60) snprintf(buf, sizeof(buf), "%d%%  \xE2\x80\xA2  %dh %02dm left", pct, m / 60, m % 60);
         else snprintf(buf, sizeof(buf), "%d%%  \xE2\x80\xA2  %dm left", pct, m);
+        ui_fmt_print_done(finish, sizeof(finish), m);
     } else if (done) {
         snprintf(buf, sizeof(buf), "Done  \xE2\x80\xA2  ready to remove");
     } else {
         buf[0] = 0;
     }
     lv_label_set_text(s_pr_info, buf);
+    lv_label_set_text(s_pr_done, finish);
 }
 
 void home_refresh_game(void)

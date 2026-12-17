@@ -16,6 +16,7 @@ Group bullets under Added, Changed, Fixed or Removed, written for people using t
 - On air light: while an app uses your microphone or camera, a red bar above every page says which one. `[on_air] style = "screen"` turns the whole screen red instead, and `do_not_disturb = true` keeps Windows notifications quiet for the call. Needs new firmware.
 - Pomodoro on the Timer page: focus sessions and breaks (25 and 5 minutes, with a 15-minute break after every fourth), the sessions you finished today, and Windows Do Not Disturb while you focus. Change the lengths under `[pomodoro]` or on the settings page. Needs new firmware.
 - Break reminders: after 50 minutes at the PC the board suggests a break, with Snooze and Done buttons. Time away from the keyboard and mouse starts the clock over. Off by default; set `[breaks] enabled = true` or turn it on from the settings page. Needs new firmware.
+- The Home screen's 3D print widget shows when the print will finish, next to the time left. Needs new firmware.
 
 ## [0.2.0] - 2026-12-14
 

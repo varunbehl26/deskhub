@@ -441,7 +441,7 @@ grid = [
 | `stats` | CPU, GPU and RAM bars; at 1 wide, the numbers | 1 to 5 × 1 |
 | `events` | your next calendar events, 1 to 3 depending on its height | 2 to 5 × 1 to 3 |
 | `media` | now playing, with a play/pause button | 2 to 5 × 1 |
-| `printer` | 3D print progress, time left and status | 2 to 5 × 1 |
+| `printer` | 3D print progress, time left, finish time and status | 2 to 5 × 1 |
 | `game` | the Steam game you're playing (or your latest one), with its cover | 2 to 5 × 1 |
 | `clock` | the big clock and date, for use without the top bar | 2 to 5 × 1 to 2 |
 | `github` | your [GitHub contribution chart](#github-contributions); 5 wide shows the whole year | 2 to 5 × 1 to 2 |
@@ -470,7 +470,7 @@ grid = [
 
 ## 3D printer
 
-The printer page shows state, progress, time left, layer, temperatures, speed, errors and filament colors for up to 4 printers, in any mix of:
+The printer page shows state, progress, time left, finish time, layer, temperatures, speed, errors and filament colors for up to 4 printers, in any mix of:
 
 | Brand | Printers | How |
 | --- | --- | --- |

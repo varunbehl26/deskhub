@@ -75,6 +75,7 @@ void ui_spread(lv_obj_t *card, lv_obj_t *const *rows, int n);
 lv_obj_t *ui_round_button(lv_obj_t *parent, int size, uint32_t bg, const lv_font_t *icon_font,
                           const char *glyph, lv_event_cb_t cb, void *user);
 void ui_fmt_clock(char *buf, size_t n, time_t t);   // "3:05 PM" / "15:05"
+void ui_fmt_print_done(char *buf, size_t n, int remaining_min);   // "Done at 3:05 PM", or "Done Sat 3:05 PM" from 18 hours out
 void ui_fmt_hour(char *buf, size_t n, time_t t);    // "3 PM" / "15:00"
 void ui_fmt_temp(char *buf, size_t n, float t);     // "72°"
 void ui_fmt_duration(char *buf, size_t n, int s);   // "3:07"

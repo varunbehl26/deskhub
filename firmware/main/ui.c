@@ -343,6 +343,22 @@ void ui_fmt_clock(char *buf, size_t n, time_t t)
 #endif
 }
 
+void ui_fmt_print_done(char *buf, size_t n, int remaining_min)
+{
+    time_t done = time(NULL) + (time_t)remaining_min * 60;
+    char t[16];
+    ui_fmt_clock(t, sizeof(t), done);
+    if (remaining_min >= 18 * 60) {
+        struct tm tm;
+        char day[8];
+        localtime_r(&done, &tm);
+        strftime(day, sizeof(day), "%a", &tm);
+        snprintf(buf, n, "Done %s %s", day, t);
+    } else {
+        snprintf(buf, n, "Done at %s", t);
+    }
+}
+
 bool ui_limits_stale(time_t updated)
 {
     return updated > 0 && time(NULL) - updated >= 10 * 60;

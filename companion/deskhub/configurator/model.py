@@ -11,6 +11,7 @@ from ..pages import (ALL_PAGES, GRID_COLS, GRID_ROWS, HOME_SIZES, HOME_WIDGETS, 
                      PAGE_LABELS, PC_SLEEP_MODES, enabled_pages, grid_problem, home_grid, home_header,
                      nav_position, night_schedule, night_style, normalize_page, normalize_sleep_mode,
                      normalize_widget, pc_sleep_mode, screen_off_minutes)
+from ..on_air import STYLES as ON_AIR_STYLES
 from ..shortcuts import ACTIONS, MAX_TILES, STATE_CHOICES, combo_problem, raw_tiles
 from ..shortcuts_cli import ACTIONS as ACTION_HELP, DEFAULT_ICON, ICONS
 
@@ -48,6 +49,9 @@ SERVICES = {
     "presets": ("game_presets", "enabled", True),
     "presets_disabled": ("game_presets", "disabled", []),
     "github_colors": ("github", "colors", "green"),
+    "on_air_style": ("on_air", "style", "bar"),
+    "on_air_dnd": ("on_air", "do_not_disturb", False),
+    "on_air_ignore": ("on_air", "ignore", []),
 }
 
 
@@ -70,6 +74,7 @@ def meta() -> dict:
         "night_style": list(NIGHT_STYLES),
         "agents": list(AGENTS),
         "github_colors": list(GITHUB_COLORS),
+        "on_air_styles": list(ON_AIR_STYLES),
         "presets": [p["name"] for p in _presets()],
         "printer_types": printer_types(),
     }
@@ -280,6 +285,8 @@ def problems(state: dict) -> dict[str, list[str]]:
             errs.append(f"AI page: {', '.join(AGENTS)}")
         if s.get("github_colors") not in GITHUB_COLORS:
             errs.append("GitHub colors: green or accent")
+        if s.get("on_air_style", "bar") not in ON_AIR_STYLES:
+            errs.append(f"on air light: {', '.join(ON_AIR_STYLES)}")
         for key, lo, hi, what in (("calendar_days", 1, 60, "calendar days ahead"),
                                   ("idle_alert_seconds", 0, 3600, "seconds before a finished session alerts"),
                                   ("speedtest_hours", 0, 168, "hours between speed tests")):

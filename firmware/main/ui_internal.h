@@ -198,6 +198,7 @@ void github_page_refresh(void);
 extern hub_mixer_t g_mixer;
 void volume_page_create(lv_obj_t *page);
 void volume_refresh(void);
+void on_air_refresh(void);     // after the PC connects or drops
 void net_refresh_live(void);   // the "Now" line, on each stats message
 void stats_set_view(int view);          // 0 = PC, 1 = Internet
 void stats_set_net_enabled(bool on);

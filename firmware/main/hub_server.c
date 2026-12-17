@@ -548,6 +548,22 @@ static void on_tile_state(const cJSON *m)
     display_unlock();
 }
 
+// Microphone or camera in use: {"type":"on_air","on":true,"style":"bar","app":"Discord","mic":true,"cam":false}.
+static void on_on_air(const cJSON *m)
+{
+    hub_on_air_t a = {0};
+    char style[12];
+    a.on = get_bool(m, "on");
+    a.mic = get_bool(m, "mic");
+    a.cam = get_bool(m, "cam");
+    copy_str(style, sizeof(style), m, "style");
+    a.full = strcmp(style, "screen") == 0;
+    copy_str(a.app, sizeof(a.app), m, "app");
+    display_lock();
+    ui_set_on_air(&a);
+    display_unlock();
+}
+
 // Volume mixer: {"type":"volume","found":true,"vol":40,"mute":false,
 // "apps":[{"id":1,"name":"Spotify","vol":80,"mute":false,"active":true}],"devices":[{"id":2,"name":"Headphones","on":true}]}.
 static void on_volume(const cJSON *m)
@@ -648,6 +664,7 @@ static void on_text(int fd, char *text)
         else if (strcmp(type, "net") == 0 || strcmp(type, "internet") == 0) on_net(m);
         else if (strcmp(type, "github") == 0) on_github(m);
         else if (strcmp(type, "volume") == 0) on_volume(m);
+        else if (strcmp(type, "on_air") == 0) on_on_air(m);
         else if (strcmp(type, "ping") == 0) { /* keeps the link marked online */ }
         else ESP_LOGD(TAG, "unknown type %s", type);
     }

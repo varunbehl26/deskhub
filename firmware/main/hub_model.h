@@ -226,6 +226,13 @@ typedef struct {
     char ip[48];
 } hub_net_t;
 
+// An app on the PC is using the microphone or camera.
+typedef struct {
+    bool on, mic, cam;
+    bool full;          // the whole screen, not just the bar
+    char app[72];
+} hub_on_air_t;
+
 // Volume mixer: the PC's output, the apps making sound and the devices to choose from.
 #define HUB_MIX_APPS 8
 #define HUB_MIX_DEVICES 6

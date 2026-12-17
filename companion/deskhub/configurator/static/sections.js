@@ -425,7 +425,7 @@ function renderServices() {
     : `Found ${ag.surfaces.join(", ")} under ${ag.path}, waiting for your first conversation.`;
   const servers = cur.lists.media_servers || [];
   return [
-    h("h2", {}, "AI, internet and GitHub"),
+    h("h2", {}, "AI, alerts and services"),
     h("h3", {}, "AI page"),
     h("div", { class: "radios" }, meta.agents.map((a) => h("label", {},
       h("input", { type: "radio", name: "agent", checked: s.agent === a, onchange: () => setSvc("agent", a) }), agentText[a] ?? a))),
@@ -472,6 +472,16 @@ function renderServices() {
         const res = await act("antigravity_check", { home: s.antigravity_home || "" });
         if (res && res.antigravity) { ui.status = { ...(ui.status || {}), antigravity: res.antigravity }; render(); }
       } }, "Check folder")),
+    h("h3", {}, "On air light"),
+    h("p", { class: "hint" }, "When an app on this PC uses the microphone or camera, the board says so."),
+    h("div", { class: "radios" }, meta.on_air_styles.map((v) => h("label", {},
+      h("input", { type: "radio", name: "onair", checked: s.on_air_style === v, onchange: () => setSvc("on_air_style", v) }),
+      { bar: "A red bar above the page", screen: "The whole screen red", none: "Off" }[v] ?? v))),
+    check("Turn on Windows Do Not Disturb until the app is done", "on_air_dnd"),
+    h("div", { class: "form-row" }, field("Apps to ignore", h("input", { type: "text", value: s.on_air_ignore.join(", "),
+      placeholder: "helldivers2, obs64", spellcheck: "false",
+      onchange: (e) => setSvc("on_air_ignore", e.target.value.split(",").map((x) => x.trim()).filter(Boolean)) }),
+      "Program names separated by commas, for games that keep the microphone open.")),
     h("h3", {}, "Internet"),
     h("label", { class: "toggle" },
       h("input", { type: "checkbox", checked: s.internet, onchange: (e) => update(() => {

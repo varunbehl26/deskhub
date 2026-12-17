@@ -39,8 +39,6 @@ Ideas for Desk Hub, roughly in order of value. Each item notes how it would work
 
 ## Day-to-day polish
 
-- [ ] **"On air" light.** When any app is using the camera or microphone (Windows records this under `CapabilityAccessManager\ConsentStore`), the board shows a red ON AIR bar with the app's name, or turns fully red as a sign for the room. Optionally turns on Windows Do Not Disturb for the call.
-
 - [ ] **Frame rate while gaming.** FPS, 1% lows and frame time on the Stats page and the Games widget while a game runs, from PresentMon (Intel's open tool, which works with any GPU).
 
 - [ ] **Weather extras.** Air quality, pollen and UV on the Weather page (Open-Meteo has all three for free), and severe weather alerts as a pop-up and a sidebar dot.
@@ -80,3 +78,4 @@ Ideas for Desk Hub, roughly in order of value. Each item notes how it would work
 - [x] GitHub contribution chart: a Home widget with the last year of contributions, today outlined, the total and the streak, set up with `deskhub-setup github`
 - [x] GitHub page: the year's chart with labels, contributions by kind, current and longest streak, this week vs last by day, and top repositories
 - [x] Volume page: the PC's volume, a slider and mute button for each app using sound, and switching between output devices
+- [x] On air light: a red bar above every page (or a full red screen) while an app uses the microphone or camera, with Do Not Disturb for the call as an option

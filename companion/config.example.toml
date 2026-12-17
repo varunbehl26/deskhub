@@ -128,6 +128,15 @@ speedtest_hours = 0
 # Show your public IP address (asked from speed.cloudflare.com every 30 minutes).
 show_ip = false
 
+[on_air]
+# When an app uses your microphone or camera: "bar" (a red bar above the page),
+# "screen" (the whole screen turns red, as a sign for the room) or "none".
+style = "bar"
+# Turn on Windows Do Not Disturb until the app is done.
+do_not_disturb = false
+# Programs that don't count, such as games that keep the microphone open.
+ignore = []
+
 [ai]
 # Which coding agent the AI page shows: "auto", "claude", "codex" or "antigravity".
 # "auto" picks whichever you used most recently (Claude Code if none have been used).

@@ -23,7 +23,9 @@ from .claude_alerts import ClaudeAlerts
 from .claude_usage import ClaudeUsage
 from .codex_usage import CodexUsage, codex_home
 from .media import Media
+from .dnd import DoNotDisturb
 from .netstats import NetStats
+from .on_air import OnAir
 from .pages import enabled_pages, home_grid, home_message, layout_message, pc_sleep_mode
 from .pc_power import PowerWatch
 from .printer import PrinterService
@@ -43,6 +45,7 @@ NET_TICK_S = 2
 SPEEDTEST_MIN_GAP_S = 120
 GITHUB_TICK_S = 30
 MIXER_TICK_S = 1
+ON_AIR_TICK_S = 1
 
 
 LOG_FILE = pathlib.Path.home() / ".deskhub" / "companion.log"
@@ -135,6 +138,9 @@ class Companion:
         self.lit_msg = None
         self.mixer_msg = None
         self.mixer_task = None
+        self.on_air = OnAir()
+        self.on_air_msg = None
+        self.dnd = DoNotDisturb()
         self.events: list[dict] = []
         self.claude_msg = None
         self._init_ai(cfg)
@@ -307,13 +313,38 @@ class Companion:
 
     async def refresh_mixer(self):
         try:
-            msg = await asyncio.get_running_loop().run_in_executor(self.audio_pool, mixer.read)
+            msg = await self.on_audio_thread(mixer.read)
         except Exception as e:
             log.debug("volume mixer failed: %s", e)
             return
         if msg != self.mixer_msg:
             self.mixer_msg = msg
             await self.send(msg)
+
+    async def on_air_loop(self):
+        """Microphone or camera in use. Reads the settings each time, so they apply on save."""
+        await self.on_audio_thread(self.dnd.recover)
+        while True:
+            try:
+                msg = await asyncio.to_thread(self.on_air.poll, self.cfg)
+                quiet = bool((self.cfg.get("on_air") or {}).get("do_not_disturb", False))
+                await self.on_audio_thread(self.dnd.hold, "call", quiet and self.on_air.live)
+                if msg != self.on_air_msg:
+                    self.on_air_msg = msg
+                    await self.send(msg)
+            except Exception as e:
+                log.warning("on air check failed: %s", e)
+            await asyncio.sleep(ON_AIR_TICK_S)
+
+    def on_audio_thread(self, fn, *args):
+        return asyncio.get_running_loop().run_in_executor(self.audio_pool, fn, *args)
+
+    def close(self):
+        """Before the process ends: put Do Not Disturb back."""
+        try:
+            self.audio_pool.submit(self.dnd.release_all).result(timeout=2)
+        except Exception as e:
+            log.debug("cleanup failed: %s", e)
 
     async def claude_loop(self):
         while True:
@@ -541,8 +572,7 @@ class Companion:
                 await asyncio.to_thread(self.alerts.focus, sid)
         elif kind == "volume":
             cmd = str(msg.get("cmd", ""))
-            await asyncio.get_running_loop().run_in_executor(
-                self.audio_pool, mixer.command, cmd, int(msg.get("id", -1)), int(msg.get("value", 0)))
+            await self.on_audio_thread(mixer.command, cmd, int(msg.get("id", -1)), int(msg.get("value", 0)))
             if cmd != "set":    # a drag sends many; the loop picks up where it ends
                 await self.refresh_mixer()
         elif kind == "speedtest" and self.net:
@@ -589,6 +619,8 @@ class Companion:
                 await self.send(self.lit_msg)
             if self.mixer_msg:
                 await self.send(self.mixer_msg)
+            if self.on_air_msg:
+                await self.send(self.on_air_msg)
             await self.send(self.events_message())
             if self.claude_msg:
                 await self.send(self.claude_msg)
@@ -634,6 +666,7 @@ class Companion:
             self.tiles_loop_on = True
             asyncio.create_task(self.tiles_loop())
         self._start_mixer()
+        asyncio.create_task(self.on_air_loop())
         if self.alerts:
             asyncio.create_task(self.alerts_loop())
         if "printer" in enabled_pages(self.cfg):
@@ -706,6 +739,7 @@ def main():
     def restart():
         # A fresh process re-reads config.toml and rebuilds everything cleanly.
         log.info("restarting")
+        companion.close()
         release_instance()
         if settings:
             settings.carry_over()
@@ -727,6 +761,7 @@ def main():
 
         def quit_():
             log.info("quit from the tray")
+            companion.close()
             os._exit(0)
 
         def open_settings():
@@ -743,7 +778,7 @@ def main():
     try:
         asyncio.run(companion.run())
     except KeyboardInterrupt:
-        pass
+        companion.close()
 
 
 if __name__ == "__main__":

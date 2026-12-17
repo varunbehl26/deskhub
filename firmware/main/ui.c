@@ -773,6 +773,7 @@ static void tick_cb(lv_timer_t *t)
         home_refresh_github();
         github_page_refresh();
         volume_refresh();
+        on_air_refresh();
     }
     lv_obj_set_style_text_color(s_pc_icon, lv_color_hex(pc ? COL_GOOD : COL_DIM), 0);
 

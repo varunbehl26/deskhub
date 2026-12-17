@@ -38,6 +38,7 @@ The board runs custom firmware (ESP-IDF + LVGL). A small Python app on your Wind
 - [Customizing Home](#customizing-home)
 - [3D printer](#3d-printer)
 - [Claude Code usage](#claude-code-usage), [Codex](#codex), [Antigravity](#antigravity) and [Waiting alerts](#waiting-alerts)
+- [On air light](#on-air-light)
 - [Shortcuts](#shortcuts)
 - [Troubleshooting](#troubleshooting)
 - [How it works](#how-it-works)
@@ -65,6 +66,7 @@ The board runs custom firmware (ESP-IDF + LVGL). A small Python app on your Wind
 Home is a 5 × 3 grid you arrange yourself, with widgets in the sizes you choose ([Customizing Home](#customizing-home)). Beyond the pages:
 
 - [Waiting alerts](#waiting-alerts) show when a Claude Code session needs a permission or a reply.
+- A red [on air light](#on-air-light) shows while an app uses your microphone or camera.
 - The board goes dark or shows a dim clock while the PC's screen sleeps or during night hours ([When the PC sleeps](#when-the-pc-sleeps)).
 - New firmware goes over Wi-Fi and installs only after you tap the board ([Updating the firmware](#updating-the-firmware)).
 - The companion can start hidden with Windows, with an icon in the notification area ([Start the companion with Windows](#start-the-companion-with-windows)).
@@ -676,6 +678,23 @@ uv run python install_claude.py hooks
 This copies a small `hook_bridge.py` to `~/.deskhub/` and appends hooks to `~/.claude/settings.json` (after backing it up). Your existing hooks are left alone. `uv run python install_claude.py hooks --remove` deletes only the ones it added, and `install_claude.py` on its own installs both the status line and the hooks. Restart sessions that were already open.
 
 Privacy: the hooks store only the session state, the project folder name and Claude's notification text (like "Claude needs your permission to use Bash") in `~/.deskhub/claude_sessions/`. Prompts and tool input are never read or saved. It works for terminal and desktop-app sessions that load the hooks in `~/.claude/settings.json`. Turn it off with `alerts = false` under `[claude]` in `config.toml`.
+
+## On air light
+
+While an app on your PC uses the microphone or camera, the board shows a red bar with the app's name in the margin above every page. It appears about two seconds after the app starts and goes away when the app is done.
+
+```toml
+[on_air]
+style = "bar"            # "bar" (default), "screen" or "none"
+do_not_disturb = false   # true: no Windows notifications until the app is done
+ignore = ["helldivers2"] # programs that don't count, without .exe
+```
+
+- `screen` turns the whole board red, as a sign for the room, and keeps it lit even during night hours. Tap it to go back to the bar until the next call.
+- `ignore` is for games that keep the microphone open the whole time you play.
+- `do_not_disturb` puts Windows back as it was afterwards. If Do Not Disturb was already on, it stays on. Windows has no official way for apps to set this, so a Windows update could break it; the light keeps working either way.
+
+The companion reads the same record Windows uses for the microphone icon in the taskbar. It only sees which app is using a device, and never opens the microphone or camera itself. Changes saved from `deskhub-config` apply right away.
 
 ## Shortcuts
 

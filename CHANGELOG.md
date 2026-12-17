@@ -13,6 +13,7 @@ Group bullets under Added, Changed, Fixed or Removed, written for people using t
 ### Added
 
 - Volume page: the PC's volume, a slider and mute button for each app using sound, and a tap to switch between outputs such as headphones and speakers. If your `config.toml` lists its pages, add `"volume"` or turn it on from the settings page. Needs new firmware.
+- On air light: while an app uses your microphone or camera, a red bar above every page says which one. `[on_air] style = "screen"` turns the whole screen red instead, and `do_not_disturb = true` keeps Windows notifications quiet for the call. Needs new firmware.
 
 ## [0.2.0] - 2026-12-14
 

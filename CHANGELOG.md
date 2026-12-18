@@ -10,6 +10,10 @@ Group bullets under Added, Changed, Fixed or Removed, written for people using t
 
 ## [Unreleased]
 
+### Added
+
+- Desk Hub in a web browser: no board needed. Set `[web] enabled = true` and open the address the companion logs on an iPad, tablet or any browser on your network. It has the board's pages, including Home, PC stats, AI usage, Calendar, Weather, Media, Volume, Shortcuts, Timer and Pomodoro, Games, Internet, GitHub and 3D printer, plus waiting alerts and break reminders. Add it to the iPad's Home Screen to run it full screen.
+
 ## [0.3.0] - 2026-12-18
 
 ### Added

@@ -6,6 +6,19 @@ host = "deskhub.local"
 # Must match "Companion token" in the firmware's menuconfig.
 token = "change-me"
 
+# No board? Show Desk Hub in a web browser instead, e.g. on an iPad on the same Wi-Fi.
+# With this on, the companion serves the page on this PC and talks to it instead of a board.
+# It logs the address to open, like http://192.168.1.20:8765/?token=...
+# [web]
+# enabled = true
+# port = 8765
+# token = ""             # empty: the [hub] token, or one made up and kept in ~/.deskhub/web_token
+# city = "New York"      # for the Weather page, which the browser loads from Open-Meteo
+# latitude = 40.7128
+# longitude = -74.0060
+# fahrenheit = true
+# clock_24h = false
+
 # Only for an installed or portable release: where the Desk Hub repo's firmware
 # folder is, so Wi-Fi, city and units can be changed and the firmware built.
 # A checkout finds its own firmware folder.

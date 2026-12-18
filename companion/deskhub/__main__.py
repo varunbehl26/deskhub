@@ -36,6 +36,7 @@ from .stats import Stats
 from .text import table
 from .custom_games import CustomGames, load_games
 from .steam import Steam, steam_installed
+from .web import WebHub, web_enabled, web_token
 
 log = logging.getLogger("deskhub")
 
@@ -125,6 +126,12 @@ class Companion:
         self.url = f"ws://{self.host}/ws"
         self.on_status = None   # (connected, detail) -> None, e.g. the tray icon
         self.token = hub.get("token", "")
+        self.web = None         # [web] enabled: a browser page stands in for the board
+        if web_enabled(cfg):
+            self.token = web_token(cfg)
+            self.web = WebHub(cfg, self.token)
+            self.host = f"127.0.0.1:{self.web.port}"
+            self.url = f"ws://{self.host}/ws"
         self.stats = Stats()
         self.media = Media()
         self.servers = None     # Plex / Jellyfin: their own section on the Media page
@@ -563,6 +570,8 @@ class Companion:
             restart_reasons = []
             if (cfg.get("hub") or {}).get("host", "deskhub.local") != (old.get("hub") or {}).get("host", "deskhub.local"):
                 restart_reasons.append("board address")
+            if (cfg.get("web") or {}) != (old.get("web") or {}):
+                restart_reasons.append("web page")
             if bool(new_cc.get("alerts", True)) != bool(old_cc.get("alerts", True)):
                 restart_reasons.append("waiting alerts")
             old_ic, new_ic = old.get("internet") or {}, cfg.get("internet") or {}
@@ -696,6 +705,8 @@ class Companion:
 
     async def run(self):
         self.loop = asyncio.get_running_loop()
+        if self.web:
+            await self.web.start()
         if self.power:
             self.power.start()
         asyncio.create_task(self.stats_loop())

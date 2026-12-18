@@ -1,0 +1,10 @@
+{
+  "name": "Desk Hub",
+  "short_name": "Desk Hub",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0e1016",
+  "theme_color": "#0e1016",
+  "icons": [{"src": "icon.png", "sizes": "512x512", "type": "image/png"}]
+}

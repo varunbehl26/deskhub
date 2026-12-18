@@ -11,6 +11,7 @@ ICON = HERE / "build" / "deskhub.ico"
 
 datas = [
     (str(COMPANION / "deskhub" / "configurator" / "static"), "deskhub/configurator/static"),
+    (str(COMPANION / "deskhub" / "web_static"), "deskhub/web_static"),
     (str(COMPANION / "config.example.toml"), "."),
     (str(COMPANION / "install_claude.py"), "."),
     # install_claude.py copies these two to ~/.deskhub for Claude Code to run.

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Desk Hub">
+<meta name="theme-color" content="#0e1016">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+<title>Desk Hub</title>
+</head>
+<body>
+<div id="app" class="nav-left">
+  <nav id="nav"></nav>
+  <main id="main">
+    <header id="topbar">
+      <div id="top-time"></div>
+      <div id="top-date"></div>
+      <div id="top-status"></div>
+    </header>
+    <section id="page"></section>
+  </main>
+</div>
+<div id="overlay" hidden></div>
+<div id="screen-off" hidden><div id="dim-clock"></div><div id="dim-date"></div></div>
+<div id="login" hidden>
+  <form id="login-form">
+    <h1>Desk Hub</h1>
+    <p>Enter the token the companion printed when it started (also in <code>~/.deskhub/web_token</code>).</p>
+    <input id="login-token" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Token">
+    <button type="submit">Connect</button>
+  </form>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

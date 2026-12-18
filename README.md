@@ -39,7 +39,7 @@ The board runs custom firmware (ESP-IDF + LVGL). A small Python app on your Wind
 - [3D printer](#3d-printer)
 - [Claude Code usage](#claude-code-usage), [Codex](#codex), [Antigravity](#antigravity) and [Waiting alerts](#waiting-alerts)
 - [Pomodoro](#pomodoro), [Break reminders](#break-reminders) and [On air light](#on-air-light)
-- [Shortcuts](#shortcuts)
+- [Shortcuts](#shortcuts) and [Web browser and iPad](#web-browser-and-ipad)
 - [Troubleshooting](#troubleshooting)
 - [How it works](#how-it-works)
 - [Development](#development) and [Hardware notes](#hardware-notes-43b)
@@ -766,6 +766,45 @@ Toggle buttons light up on the board while they're on: the mic button while your
 `config.example.toml` lists every icon name. Restart the companion after editing.
 
 The board's fonts only cover Latin letters. Accented letters in labels, event titles and song titles show without their accents (é becomes e), and text in other scripts, such as Japanese or Cyrillic, is dropped.
+
+## Web browser and iPad
+
+No board? The companion can show Desk Hub in a web browser instead: an iPad propped on the desk, an old tablet, or a browser window. The page has the board's pages and works the same way: tap a shortcut and it runs on the PC, drag a volume slider, play and pause, answer waiting alerts.
+
+1. Add this to `config.toml` and set your city for the Weather page:
+
+   ```toml
+   [web]
+   enabled = true
+   port = 8765
+   city = "New York"
+   latitude = 40.7128
+   longitude = -74.0060
+   fahrenheit = true
+   clock_24h = false
+   ```
+
+2. Start (or restart) the companion. It logs the address to open:
+
+   ```
+   web hub ready: open http://192.168.1.20:8765/?token=... on your iPad or any browser on this network
+   ```
+
+   The first time, Windows asks whether Python may use the network. Allow it on **private networks**, or the iPad can't reach the page.
+
+3. On the iPad, open that address in Safari. The page keeps the token, so after the first visit `http://192.168.1.20:8765/` is enough.
+4. Tap **Share → Add to Home Screen**. Opened from the Home Screen icon, it runs full screen without Safari's bars.
+
+The token comes from `[web] token`, else `[hub] token`, else one made up once and kept in `~/.deskhub/web_token`. The page asks for it if it's missing or wrong.
+
+To keep the iPad on: set **Settings → Display & Brightness → Auto-Lock** to **Never** while it's on its stand, or use **Guided Access** (Settings → Accessibility) to keep it on the Desk Hub page. A page over plain `http://` can't ask Safari to keep the screen awake itself.
+
+Good to know:
+
+- With `[web] enabled = true` the companion talks to the page instead of a board. Several browsers can watch at once.
+- The browser runs the clock, timer and Pomodoro, and loads the weather from Open-Meteo itself, like the board does.
+- `[pages]`, `[home] grid`, `[display]` night hours and PC sleep work the same as on the board. In portrait the Home widgets stack in two columns.
+- The page and its data travel unencrypted on your network, like the board's. Use a network you trust.
 
 ## Troubleshooting
 

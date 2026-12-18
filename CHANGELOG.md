@@ -10,6 +10,8 @@ Group bullets under Added, Changed, Fixed or Removed, written for people using t
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-18
+
 ### Added
 
 - Volume page: the PC's volume, a slider and mute button for each app using sound, and a tap to switch between outputs such as headphones and speakers. If your `config.toml` lists its pages, add `"volume"` or turn it on from the settings page. Needs new firmware.
@@ -17,6 +19,10 @@ Group bullets under Added, Changed, Fixed or Removed, written for people using t
 - Pomodoro on the Timer page: focus sessions and breaks (25 and 5 minutes, with a 15-minute break after every fourth), the sessions you finished today, and Windows Do Not Disturb while you focus. Change the lengths under `[pomodoro]` or on the settings page. Needs new firmware.
 - Break reminders: after 50 minutes at the PC the board suggests a break, with Snooze and Done buttons. Time away from the keyboard and mouse starts the clock over. Off by default; set `[breaks] enabled = true` or turn it on from the settings page. Needs new firmware.
 - The Home screen's 3D print widget shows when the print will finish, next to the time left. Needs new firmware.
+
+### Fixed
+
+- The installed and portable releases name commands that exist there (`deskhub-cli setup`, `deskhub.exe`) in setup, the log and a new `config.toml`, in place of `uv run ...` ones.
 
 ## [0.2.0] - 2026-12-14
 

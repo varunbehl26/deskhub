@@ -261,18 +261,7 @@ void printer_refresh(void)
     if (active && p->remaining_min > 0) {
         fmt_minutes(buf, sizeof(buf), p->remaining_min);
         lv_label_set_text(s_remain, buf);
-        char t[16];
-        time_t done = time(NULL) + (time_t)p->remaining_min * 60;
-        ui_fmt_clock(t, sizeof(t), done);
-        if (p->remaining_min >= 18 * 60) {
-            struct tm tm;
-            char day[8];
-            localtime_r(&done, &tm);
-            strftime(day, sizeof(day), "%a", &tm);
-            snprintf(buf, sizeof(buf), "Done %s %s", day, t);
-        } else {
-            snprintf(buf, sizeof(buf), "Done at %s", t);
-        }
+        ui_fmt_print_done(buf, sizeof(buf), p->remaining_min);
         lv_label_set_text(s_eta, buf);
     } else {
         lv_label_set_text(s_remain, "");

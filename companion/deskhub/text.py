@@ -7,6 +7,12 @@ _REPLACE = {
 }
 
 
+def table(cfg: dict, name: str) -> dict:
+    """A [section] of config.toml; empty when it's missing or isn't a table."""
+    t = cfg.get(name)
+    return t if isinstance(t, dict) else {}
+
+
 def ascii_fold(s: str | None, limit: int = 120) -> str:
     if not s:
         return ""

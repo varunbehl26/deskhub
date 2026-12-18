@@ -39,19 +39,12 @@ Ideas for Desk Hub, roughly in order of value. Each item notes how it would work
 
 ## Day-to-day polish
 
-- [ ] **Volume mixer.** A slider and mute button for each app making sound (game, Discord, Spotify, browser), and a switch between output devices such as headphones and speakers. The companion uses the Windows audio session API (pycaw) and changes the default device through the policy config interface. Could be a page of its own or part of Media.
-
-- [ ] **"On air" light.** When any app is using the camera or microphone (Windows records this under `CapabilityAccessManager\ConsentStore`), the board shows a red ON AIR bar with the app's name, or turns fully red as a sign for the room. Optionally turns on Windows Do Not Disturb for the call.
-
 - [ ] **Frame rate while gaming.** FPS, 1% lows and frame time on the Stats page and the Games widget while a game runs, from PresentMon (Intel's open tool, which works with any GPU).
 
 - [ ] **Weather extras.** Air quality, pollen and UV on the Weather page (Open-Meteo has all three for free), and severe weather alerts as a pop-up and a sidebar dot.
 
 - [ ] **Lyrics on the Media page.** Lines timed to the song that's playing, from LRCLIB (free, no key), with the current line highlighted. Plain lyrics when timed ones aren't available.
 
-- [ ] **Break reminders.** A nudge to stand up or drink water after a set time at the PC, measured from keyboard and mouse activity (`GetLastInputInfo`), so time away resets it. Snooze or Done on the board.
-
-- [ ] **Pomodoro on the Timer page.** Focus and break cycles (25/5 by default, with a longer break every fourth), a count of focus sessions today, and Windows Focus turned on and off with them.
 
 ## Done
 
@@ -81,3 +74,7 @@ Ideas for Desk Hub, roughly in order of value. Each item notes how it would work
 - [x] GitHub repository with CI: the firmware builds with ESP-IDF 5.5 and the companion tests run on Windows
 - [x] GitHub contribution chart: a Home widget with the last year of contributions, today outlined, the total and the streak, set up with `deskhub-setup github`
 - [x] GitHub page: the year's chart with labels, contributions by kind, current and longest streak, this week vs last by day, and top repositories
+- [x] Volume page: the PC's volume, a slider and mute button for each app using sound, and switching between output devices
+- [x] On air light: a red bar above every page (or a full red screen) while an app uses the microphone or camera, with Do Not Disturb for the call as an option
+- [x] Pomodoro on the Timer page: focus and break cycles with a long break every fourth, sessions finished today, and Do Not Disturb while focusing
+- [x] Break reminders: a nudge after a set time at the PC, with Snooze and Done, that starts over when you step away

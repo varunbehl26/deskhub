@@ -6,11 +6,14 @@ Only sections the page changed are rewritten; everything else is left as it was.
 import re
 
 import tomlkit
+from ..breaks import DEFAULTS as BREAKS, LIMITS as BREAK_LIMITS
 from ..media_server import configured_media
 from ..pages import (ALL_PAGES, GRID_COLS, GRID_ROWS, HOME_SIZES, HOME_WIDGETS, NAV_POSITIONS, NIGHT_STYLES,
                      PAGE_LABELS, PC_SLEEP_MODES, enabled_pages, grid_problem, home_grid, home_header,
                      nav_position, night_schedule, night_style, normalize_page, normalize_sleep_mode,
                      normalize_widget, pc_sleep_mode, screen_off_minutes)
+from ..on_air import STYLES as ON_AIR_STYLES
+from ..pomodoro import LIMITS as POMODORO_LIMITS
 from ..shortcuts import ACTIONS, MAX_TILES, STATE_CHOICES, combo_problem, raw_tiles
 from ..shortcuts_cli import ACTIONS as ACTION_HELP, DEFAULT_ICON, ICONS
 
@@ -18,7 +21,7 @@ from ..shortcuts_cli import ACTIONS as ACTION_HELP, DEFAULT_ICON, ICONS
 PAGE_ICONS = {
     "home": "home", "stats": "insights", "ai": "auto_awesome", "calendar": "event", "weather": "wb_sunny",
     "media": "music_note", "printer": "view_in_ar", "shortcuts": "grid_view", "timer": "timer",
-    "games": "sports_esports", "internet": "public", "github": "commit",
+    "games": "sports_esports", "internet": "public", "github": "commit", "volume": "volume_up",
 }
 WIDGET_ICONS = {
     "clock": "schedule", "ai": "auto_awesome", "events": "event", "weather": "wb_sunny",
@@ -48,6 +51,19 @@ SERVICES = {
     "presets": ("game_presets", "enabled", True),
     "presets_disabled": ("game_presets", "disabled", []),
     "github_colors": ("github", "colors", "green"),
+    "on_air_style": ("on_air", "style", "bar"),
+    "on_air_dnd": ("on_air", "do_not_disturb", False),
+    "on_air_ignore": ("on_air", "ignore", []),
+    "breaks": ("breaks", "enabled", BREAKS["enabled"]),
+    "breaks_every": ("breaks", "every_minutes", BREAKS["every_minutes"]),
+    "breaks_away": ("breaks", "away_minutes", BREAKS["away_minutes"]),
+    "breaks_snooze": ("breaks", "snooze_minutes", BREAKS["snooze_minutes"]),
+    "breaks_text": ("breaks", "text", BREAKS["text"]),
+    "pomodoro_focus": ("pomodoro", "focus", 25),
+    "pomodoro_break": ("pomodoro", "break", 5),
+    "pomodoro_long_break": ("pomodoro", "long_break", 15),
+    "pomodoro_every": ("pomodoro", "every", 4),
+    "pomodoro_dnd": ("pomodoro", "do_not_disturb", True),
 }
 
 
@@ -70,6 +86,7 @@ def meta() -> dict:
         "night_style": list(NIGHT_STYLES),
         "agents": list(AGENTS),
         "github_colors": list(GITHUB_COLORS),
+        "on_air_styles": list(ON_AIR_STYLES),
         "presets": [p["name"] for p in _presets()],
         "printer_types": printer_types(),
     }
@@ -280,9 +297,17 @@ def problems(state: dict) -> dict[str, list[str]]:
             errs.append(f"AI page: {', '.join(AGENTS)}")
         if s.get("github_colors") not in GITHUB_COLORS:
             errs.append("GitHub colors: green or accent")
+        if s.get("on_air_style", "bar") not in ON_AIR_STYLES:
+            errs.append(f"on air light: {', '.join(ON_AIR_STYLES)}")
         for key, lo, hi, what in (("calendar_days", 1, 60, "calendar days ahead"),
                                   ("idle_alert_seconds", 0, 3600, "seconds before a finished session alerts"),
-                                  ("speedtest_hours", 0, 168, "hours between speed tests")):
+                                  ("speedtest_hours", 0, 168, "hours between speed tests"),
+                                  ("breaks_every", *BREAK_LIMITS["every_minutes"], "minutes before a break reminder"),
+                                  ("breaks_away", *BREAK_LIMITS["away_minutes"], "minutes away that count as a break"),
+                                  ("breaks_snooze", *BREAK_LIMITS["snooze_minutes"], "snooze minutes"),
+                                  *((f"pomodoro_{k}", *POMODORO_LIMITS[k][:2], f"Pomodoro {what}") for k, what in
+                                    (("focus", "focus minutes"), ("break", "break minutes"),
+                                     ("long_break", "long break minutes"), ("every", "sessions before a long break")))):
             v = _svc_value(s, key, SERVICES[key][2])
             if isinstance(v, bool) or not isinstance(v, (int, float)) or not lo <= v <= hi:
                 errs.append(f"{what}: a number from {lo} to {hi}")

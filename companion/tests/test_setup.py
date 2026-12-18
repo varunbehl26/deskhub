@@ -48,9 +48,9 @@ fw = root / "firmware"; fw.mkdir()
                               'CONFIG_HUB_FAHRENHEIT=y\n# CONFIG_HUB_24H is not set\n')
 conf = root / "config.toml"
 shutil.copy(pathlib.Path(__file__).parent.parent / "config.example.toml", conf)
-# Wi-Fi, city, pick, F, 24h, calendars, printers, media servers, games, shortcuts, 11 pages (hide Weather and Games), nav bar, top bar, home (keep? no; events 2x2, a bad name, weather default, events again, stats with a bad size), PC sleep, idle screen timeout, night (bad, good, style), internet (on, speed test hours, IP), GitHub token, AI agent (keep auto -> live limits, alerts, hooks, idle seconds), flash, start with Windows
+# Wi-Fi, city, pick, F, 24h, calendars, printers, media servers, games, shortcuts, 12 pages (hide Weather and Games), nav bar, top bar, home (keep? no; events 2x2, a bad name, weather default, events again, stats with a bad size), PC sleep, idle screen timeout, night (bad, good, style), internet (on, speed test hours, IP), GitHub token, AI agent (keep auto -> live limits, alerts, hooks, idle seconds), flash, start with Windows
 answers = iter(["", "Charlotte, NC", "1", "", "", "n", "n", "n", "n", "n",
-                "", "", "", "n", "", "", "", "", "n", "", "", "bottom", "y", "n", "events", "2x2", "bogus", "weather", "", "events", "stats", "9x9", "3x1", "", "clock", "", "25:00-7", "11pm-7:30am", "clock", "", "", "", "n", "", "y", "", "", "", "n", "y"])
+                "", "", "", "n", "", "", "", "", "n", "", "", "", "bottom", "y", "n", "events", "2x2", "bogus", "weather", "", "events", "stats", "9x9", "3x1", "", "clock", "", "25:00-7", "11pm-7:30am", "clock", "", "", "", "n", "", "y", "", "", "", "n", "y"])
 builtins.input = lambda prompt="": next(answers)
 # Never touch the real Claude Code settings: point the alerts step at a temp file.
 s.CLAUDE_SETTINGS = root / "claude_settings.json"
@@ -125,7 +125,7 @@ s.step_alerts(conf)
 check(installer_calls == [("hooks",)], f"outdated hooks get updated: {installer_calls}")
 import tomllib
 pages = tomllib.loads(conf.read_text())["pages"]["enabled"]
-check(pages == ["home", "stats", "ai", "calendar", "media", "printer", "timer", "internet", "shortcuts"], f"pages saved: {pages}")
+check(pages == ["home", "stats", "ai", "calendar", "media", "printer", "timer", "internet", "volume", "shortcuts"], f"pages saved: {pages}")
 check("# Home is always shown" in conf.read_text(), "pages comment kept")
 from deskhub.pages import layout_message
 check("network" in layout_message(tomllib.loads(conf.read_text()))["pages"], "internet sent as network on wire")

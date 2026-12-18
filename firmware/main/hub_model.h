@@ -85,6 +85,7 @@ typedef struct {
     float pct_5h, pct_7d;
     time_t reset_5h, reset_7d;
     time_t limits_updated;          // when limits were last measured
+    bool needs_signin;              // no limits because Claude Code is signed out on the PC
     int pool_5h_count, pool_7d_count;
     hub_quota_pool_t pools_5h[HUB_CLAUDE_POOLS], pools_7d[HUB_CLAUDE_POOLS];
     // Local estimate of the current five-hour window, from transcripts.
@@ -224,3 +225,45 @@ typedef struct {
     time_t speed_at;
     char ip[48];
 } hub_net_t;
+
+// A nudge to take a break.
+typedef struct {
+    bool on;
+    int minutes;        // at the PC so far
+    int snooze;         // minutes the Snooze button puts it off
+    char text[96];
+} hub_break_t;
+
+// An app on the PC is using the microphone or camera.
+typedef struct {
+    bool on, mic, cam;
+    bool full;          // the whole screen, not just the bar
+    char app[72];
+} hub_on_air_t;
+
+// Volume mixer: the PC's output, the apps making sound and the devices to choose from.
+#define HUB_MIX_APPS 8
+#define HUB_MIX_DEVICES 6
+typedef struct {
+    int id;             // echoed back with a command; 0 is the output's own volume
+    char name[32];
+    int vol;            // 0-100
+    bool mute;
+    bool active;        // playing right now
+} hub_mix_app_t;
+
+typedef struct {
+    int id;
+    char name[48];
+    bool on;            // the one Windows plays through
+} hub_mix_device_t;
+
+typedef struct {
+    bool valid;         // a volume message has arrived
+    bool found;         // the PC has an output device
+    int vol;
+    bool mute;
+    int app_count, device_count;
+    hub_mix_app_t apps[HUB_MIX_APPS];
+    hub_mix_device_t devices[HUB_MIX_DEVICES];
+} hub_mixer_t;

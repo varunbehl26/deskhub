@@ -12,9 +12,21 @@ Group bullets under Added, Changed, Fixed or Removed, written for people using t
 
 ### Added
 
+- Volume page: the PC's volume, a slider and mute button for each app using sound, and a tap to switch between outputs such as headphones and speakers. If your `config.toml` lists its pages, add `"volume"` or turn it on from the settings page. Needs new firmware.
+- On air light: while an app uses your microphone or camera, a red bar above every page says which one. `[on_air] style = "screen"` turns the whole screen red instead, and `do_not_disturb = true` keeps Windows notifications quiet for the call. Needs new firmware.
+- Pomodoro on the Timer page: focus sessions and breaks (25 and 5 minutes, with a 15-minute break after every fourth), the sessions you finished today, and Windows Do Not Disturb while you focus. Change the lengths under `[pomodoro]` or on the settings page. Needs new firmware.
+- Break reminders: after 50 minutes at the PC the board suggests a break, with Snooze and Done buttons. Time away from the keyboard and mouse starts the clock over. Off by default; set `[breaks] enabled = true` or turn it on from the settings page. Needs new firmware.
+- The Home screen's 3D print widget shows when the print will finish, next to the time left. Needs new firmware.
+
+## [0.2.0] - 2026-12-14
+
+### Added
+
 - Google Antigravity on the AI page and Home widget, next to Claude Code and Codex: tokens, models, 5-hour windows and 7-day history from the Antigravity app, IDE and CLI (counts only, never message contents), plus account-wide remaining quota and reset times for the Gemini and Claude/GPT pools from `agy /usage`. Needs new firmware.
 - The idle screen timeout (`[display] screen_off_minutes`) applies to the board right away from `deskhub-setup screen` or the settings page, without reflashing. Needs new firmware once.
 - `deskhub-shortcuts` and `deskhub-startup` commands (`deskhub-install` still works). `deskhub-games` can match a game by text in its command line.
+- An installed or portable release can change Wi-Fi, city and units and build the firmware when the Desk Hub repo is on the PC: give the folder on the settings page's Wi-Fi, city and units tab, or as `[firmware] path` in `config.toml`.
+- When Claude Code has signed the `claude` CLI out, the AI page and Home widget say so in place of "No data yet", and the log says how to sign in again. Needs new firmware.
 - Settings page: a status selector on shortcut tiles, a match field for games, folder checks for Codex and Antigravity, and adding and removing Plex and Jellyfin servers.
 
 ### Changed

@@ -95,7 +95,19 @@ function renderBoard() {
     h("p", { class: "lead" }, "These live in the board's firmware, so they reach it with a new build: save them, then Build and flash.")];
   if (!ui.board) { loadBoard(); return [...head, h("p", { class: "loading" }, "Reading the firmware settings…")]; }
   const b = ui.board;
-  if (!b.available) return [...head, h("p", { class: "error" }, "The firmware folder isn't next to the companion, so these can't be changed here.")];
+  if (!b.available) {
+    if (ui.fwFolder == null) ui.fwFolder = b.folder || "";
+    return [...head,
+      h("section", { class: "panel fw" },
+        h("h3", {}, "Firmware folder"),
+        h("p", { class: "hint" }, "This copy of Desk Hub came without the firmware's source, which these settings are built into. " +
+          "If you have the Desk Hub repo on this PC, point to it here. Building also needs ESP-IDF 5.5."),
+        b.folder ? h("p", { class: "error" }, `There's no firmware at ${b.folder}.`) : null,
+        h("div", { class: "form-row end" },
+          field("Repo or firmware folder", textInput(ui, "fwFolder", { placeholder: "C:\\Code\\deskhub",
+            onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); saveFirmwareFolder(); } } })),
+          h("button", { type: "button", class: "primary", onclick: saveFirmwareFolder }, "Use this folder")))];
+  }
   const places = ui.places ? h("div", { class: "choices" }, ui.places.map((p) =>
     h("button", { type: "button", "aria-pressed": String(ui.place?.label === p.label),
                   onclick: () => { ui.place = p; ui.places = null; ui.cityQuery = p.name; render(); } }, p.label))) : null;
@@ -122,6 +134,7 @@ function renderBoard() {
         "24-hour clock"),
       h("p", { class: "hint" }, "Idle screen timeout, PC sleep and night mode are on the Screen and night tab (no firmware build needed)."),
       h("div", { class: "panel-foot" },
+        h("p", { class: "hint" }, `Firmware at ${b.folder}`),
         h("button", { type: "button", class: "primary", onclick: saveBoard }, "Save firmware settings"))),
 
     h("section", { class: "panel fw" },
@@ -151,6 +164,11 @@ async function findCity() {
   ui.places = r.places;
   if (!r.places.length) toast("No match. Add the state or country after a comma.", true);
   render();
+}
+
+async function saveFirmwareFolder() {
+  const r = await act("firmware_folder", { folder: (ui.fwFolder || "").trim() });
+  if (r?.folder) { ui.fwFolder = null; ui.board = null; render(); }
 }
 
 async function saveBoard() {
@@ -407,7 +425,7 @@ function renderServices() {
     : `Found ${ag.surfaces.join(", ")} under ${ag.path}, waiting for your first conversation.`;
   const servers = cur.lists.media_servers || [];
   return [
-    h("h2", {}, "AI, internet and GitHub"),
+    h("h2", {}, "AI, alerts and services"),
     h("h3", {}, "AI page"),
     h("div", { class: "radios" }, meta.agents.map((a) => h("label", {},
       h("input", { type: "radio", name: "agent", checked: s.agent === a, onchange: () => setSvc("agent", a) }), agentText[a] ?? a))),
@@ -454,6 +472,31 @@ function renderServices() {
         const res = await act("antigravity_check", { home: s.antigravity_home || "" });
         if (res && res.antigravity) { ui.status = { ...(ui.status || {}), antigravity: res.antigravity }; render(); }
       } }, "Check folder")),
+    h("h3", {}, "On air light"),
+    h("p", { class: "hint" }, "When an app on this PC uses the microphone or camera, the board says so."),
+    h("div", { class: "radios" }, meta.on_air_styles.map((v) => h("label", {},
+      h("input", { type: "radio", name: "onair", checked: s.on_air_style === v, onchange: () => setSvc("on_air_style", v) }),
+      { bar: "A red bar above the page", screen: "The whole screen red", none: "Off" }[v] ?? v))),
+    check("Turn on Windows Do Not Disturb until the app is done", "on_air_dnd"),
+    h("div", { class: "form-row" }, field("Apps to ignore", h("input", { type: "text", value: s.on_air_ignore.join(", "),
+      placeholder: "helldivers2, obs64", spellcheck: "false",
+      onchange: (e) => setSvc("on_air_ignore", e.target.value.split(",").map((x) => x.trim()).filter(Boolean)) }),
+      "Program names separated by commas, for games that keep the microphone open.")),
+    h("h3", {}, "Break reminders"),
+    check("Remind me to take a break after a long stretch at the PC", "breaks"),
+    s.breaks ? h("div", { class: "form-row" },
+      field("After how many minutes", number("breaks_every", 5, 480)),
+      field("Minutes away that count as a break", number("breaks_away", 1, 60)),
+      field("Snooze minutes", number("breaks_snooze", 1, 60))) : null,
+    s.breaks ? h("div", { class: "form-row" }, field("What it says", h("input", { type: "text", value: s.breaks_text, maxlength: "90",
+      onchange: (e) => setSvc("breaks_text", e.target.value.trim()) }))) : null,
+    h("h3", {}, "Pomodoro (on the Timer page)"),
+    h("div", { class: "form-row" },
+      field("Focus minutes", number("pomodoro_focus", 1, 180)),
+      field("Break minutes", number("pomodoro_break", 1, 60)),
+      field("Long break minutes", number("pomodoro_long_break", 1, 120)),
+      field("Sessions before a long break", number("pomodoro_every", 2, 8))),
+    check("Turn on Windows Do Not Disturb during focus sessions", "pomodoro_dnd"),
     h("h3", {}, "Internet"),
     h("label", { class: "toggle" },
       h("input", { type: "checkbox", checked: s.internet, onchange: (e) => update(() => {

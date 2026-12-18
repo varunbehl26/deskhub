@@ -74,5 +74,10 @@ static const hub_icon_t HUB_ICONS[] = {
 #define ICON_OPEN_IN_NEW       "\xEE\xA2\x9E" /* e89e */
 #define ICON_SPORTS_ESPORTS    "\xEE\xA8\xA8" /* ea28 */
 #define ICON_PUBLIC            "\xEE\xA0\x8B" /* e80b */
+#define ICON_VOLUME_UP         "\xEE\x81\x90" /* e050 */
+#define ICON_VOLUME_OFF        "\xEE\x81\x8F" /* e04f */
+#define ICON_LOCAL_CAFE        "\xEE\x95\x81" /* e541 */
+#define ICON_MIC               "\xEE\x80\xA9" /* e029 */
+#define ICON_VIDEOCAM          "\xEE\x81\x8B" /* e04b */
 #define ICON_COMMIT            "\xEE\xAB\xB5" /* eaf5 */
 #define ICON_REFRESH          "\xEE\x97\x95" /* e5d5 */

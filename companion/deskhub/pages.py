@@ -7,13 +7,13 @@ from .steam import steam_installed
 log = logging.getLogger(__name__)
 
 ALL_PAGES = ["home", "stats", "ai", "calendar", "weather", "media", "printer", "shortcuts", "timer", "games",
-             "internet", "github"]
+             "internet", "github", "volume"]
 PAGE_ALIASES = {"network": "internet", "net": "internet", "claude": "ai"}
 PAGE_LABELS = {
     "stats": "PC stats", "ai": "AI agent usage", "calendar": "Calendar", "weather": "Weather",
     "media": "Now playing", "printer": "3D printer", "shortcuts": "Shortcuts",
     "timer": "Timer", "games": "Games", "internet": "Internet (a view on the Stats page)",
-    "github": "GitHub contributions",
+    "github": "GitHub contributions", "volume": "Volume mixer",
 }
 
 

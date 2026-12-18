@@ -72,8 +72,9 @@ int g_nav = NAV_LEFT;
 #define RAIL_TAB_MAX 52
 static int s_page = -1;
 
-// Default until the companion says otherwise: everything but the printer page.
-uint32_t g_pages_mask = ((1u << PAGE_COUNT) - 1) & ~(1u << PAGE_PRINTER) & ~(1u << PAGE_GITHUB);
+// Default until the companion says otherwise: everything but the pages that need setup
+// or the PC (printer, GitHub, Volume).
+uint32_t g_pages_mask = ((1u << PAGE_COUNT) - 1) & ~(1u << PAGE_PRINTER) & ~(1u << PAGE_GITHUB) & ~(1u << PAGE_VOLUME);
 hub_printer_t g_printers[HUB_MAX_PRINTERS];
 int g_printer_count;
 
@@ -340,6 +341,22 @@ void ui_fmt_clock(char *buf, size_t n, time_t t)
     int h = tm.tm_hour % 12;
     snprintf(buf, n, "%d:%02d %s", h ? h : 12, tm.tm_min, tm.tm_hour < 12 ? "AM" : "PM");
 #endif
+}
+
+void ui_fmt_print_done(char *buf, size_t n, int remaining_min)
+{
+    time_t done = time(NULL) + (time_t)remaining_min * 60;
+    char t[16];
+    ui_fmt_clock(t, sizeof(t), done);
+    if (remaining_min >= 18 * 60) {
+        struct tm tm;
+        char day[8];
+        localtime_r(&done, &tm);
+        strftime(day, sizeof(day), "%a", &tm);
+        snprintf(buf, n, "Done %s %s", day, t);
+    } else {
+        snprintf(buf, n, "Done at %s", t);
+    }
 }
 
 bool ui_limits_stale(time_t updated)
@@ -633,6 +650,7 @@ void ui_set_printers(const hub_printer_t *p, int n)
 static const char *const s_glyphs[PAGE_COUNT] = {
     ICON_HOME, ICON_INSIGHTS, ICON_AUTO_AWESOME, ICON_EVENT, ICON_WB_SUNNY, ICON_MUSIC_NOTE,
     ICON_VIEW_IN_AR, ICON_GRID_VIEW, ICON_TIMER, ICON_SPORTS_ESPORTS, ICON_PUBLIC, ICON_COMMIT,
+    ICON_VOLUME_UP,
 };
 
 void ui_rail_set_text(int page, const char *text)
@@ -770,6 +788,10 @@ static void tick_cb(lv_timer_t *t)
         games_refresh();
         home_refresh_github();
         github_page_refresh();
+        volume_refresh();
+        on_air_refresh();
+        break_refresh();
+        if (pc) timer_pc_online();
     }
     lv_obj_set_style_text_color(s_pc_icon, lv_color_hex(pc ? COL_GOOD : COL_DIM), 0);
 
@@ -782,6 +804,7 @@ static void tick_cb(lv_timer_t *t)
         // Drop events that have ended.
         home_refresh_events();
         calendar_refresh(false);
+        timer_minute();
         ui_calendar_badge();   // goes away once the day's last event ends
     }
 }
@@ -857,7 +880,7 @@ void ui_init(void)
     void (*creators[PAGE_COUNT])(lv_obj_t *) = {
         home_create, stats_create, claude_create, calendar_create, weather_page_create, media_create,
         printer_create, shortcuts_create, timer_page_create, games_page_create, page_none,
-        github_page_create,
+        github_page_create, volume_page_create,
     };
     for (int i = 0; i < PAGE_COUNT; i++) {
         lv_obj_t *p = lv_obj_create(scr);
@@ -965,6 +988,12 @@ void ui_set_tiles(const hub_tile_t *tiles, int n)
 void ui_set_tile_state(uint32_t on_mask)
 {
     shortcuts_set_lit(on_mask);
+}
+
+void ui_set_mixer(const hub_mixer_t *m)
+{
+    g_mixer = *m;
+    volume_refresh();
 }
 
 void ui_set_claude(const hub_claude_t *c)

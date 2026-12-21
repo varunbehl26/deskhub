@@ -18,6 +18,8 @@ token = "change-me"
 # longitude = -74.0060
 # fahrenheit = true
 # clock_24h = false
+# theme = "auto"         # "ink" (dark dots), "paper" (light dots), "classic"; auto follows the iPad
+# pad = true             # the Pad page first: clock, weather, now playing, mic, shortcuts, volume
 
 # Only for an installed or portable release: where the Desk Hub repo's firmware
 # folder is, so Wi-Fi, city and units can be changed and the firmware built.

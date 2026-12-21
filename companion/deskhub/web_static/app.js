@@ -9,7 +9,7 @@ let cfg = { fahrenheit: true, clock_24h: false, city: "", latitude: 40.7128, lon
 let weather = null;
 let linkOnline = false;       // the companion is connected to the web hub
 let sockOpen = false;         // this page is connected to the web hub
-let page = localStorage.getItem("deskhub.page") || "home";
+let page = localStorage.getItem("deskhub.page") || "pad";
 let statsView = "pc";         // or "net" (the Internet view on the Stats page)
 let holdUntil = 0;            // don't redraw under a finger (sliders)
 let wakeUntil = 0;            // a tap on the dark screen keeps it awake a while
@@ -84,6 +84,7 @@ function onMessage(m) {
   if (type === "web_config") {
     const before = placeKey();
     cfg = { ...cfg, ...m };
+    applyTheme();
     // The first config starts the weather; later ones only when the place or units changed.
     if (!configSeen || placeKey() !== before) loadWeather();
     configSeen = true;
@@ -147,13 +148,14 @@ function schedule() {
 
 function pages() {
   const p = S.layout?.pages?.length ? S.layout.pages : ["home", "stats", "ai", "calendar", "weather", "media", "volume", "timer", "shortcuts"];
-  return p.map((x) => (x === "internet" ? "network" : x));
+  const list = p.map((x) => (x === "internet" ? "network" : x)).filter((x) => x !== "pad");
+  return cfg.pad === false ? list : ["pad", ...list];
 }
 
 function applyLayout() {
   const nav = S.layout?.nav || "left";
   $("#app").className = `nav-${nav}`;
-  if (!pages().includes(page)) page = "home";
+  if (!pages().includes(page)) page = pages()[0];
   renderNav();
 }
 
@@ -194,11 +196,11 @@ function renderStatus() {
 
 function render(force) {
   if (!force && Date.now() < holdUntil) return;
-  const showTop = page !== "home" || S.home?.header !== false;
+  const showTop = page !== "pad" && (page !== "home" || S.home?.header !== false);
   $("#topbar").hidden = !showTop;
   const fn = PAGES[page] || PAGES.home;
   const el = $("#page");
-  el.className = ["home", "shortcuts", "timer"].includes(page) ? "fit" : page === "ai" ? "fill" : "";
+  el.className = ["pad", "home", "shortcuts", "timer"].includes(page) ? "fit" : page === "ai" ? "fill" : "";
   const html = fn();
   if (html !== el._last) { el.innerHTML = html; el._last = html; }
   afterRender[page]?.();
@@ -256,7 +258,7 @@ function tick() {
   $("#dim-date").textContent = fmtDate(d);
   timer.tick();
   checkSleep();
-  if (["home", "media", "timer", "games", "ai"].includes(page)) schedule();
+  if (["pad", "home", "media", "timer", "games", "ai"].includes(page)) schedule();
   if (timer.running) renderNav();
 }
 

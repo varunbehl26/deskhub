@@ -795,6 +795,10 @@ No board? The companion can show Desk Hub in a web browser instead: an iPad prop
 3. On the iPad, open that address in Safari. The page keeps the token, so after the first visit `http://192.168.1.20:8765/` is enough.
 4. Tap **Share → Add to Home Screen**. Opened from the Home Screen icon, it runs full screen without Safari's bars.
 
+**The Pad page** opens first: a big dot-matrix clock, the weather, now playing with play and pause, a mic tile (LIVE or MUTED, tap to switch), your shortcuts labelled by what they do (open an app or a link, press keys), and a volume column you drag. It uses the first `[[shortcuts]]` with the `mic` action as the mic tile; volume shortcuts stay on the Shortcuts page. Turn it off with `pad = false`.
+
+**Themes:** `ink` (dark, dot-matrix), `paper` (the same on light paper) and `classic` (the board's look). Set `theme` under `[web]`; the default `auto` follows the iPad's light or dark mode. The ◐ button at the top right of the Pad page switches theme on that device.
+
 The token comes from `[web] token`, else `[hub] token`, else one made up once and kept in `~/.deskhub/web_token`. The page asks for it if it's missing or wrong.
 
 To keep the iPad on: set **Settings → Display & Brightness → Auto-Lock** to **Never** while it's on its stand, or use **Guided Access** (Settings → Accessibility) to keep it on the Desk Hub page. A page over plain `http://` can't ask Safari to keep the screen awake itself.

@@ -60,9 +60,24 @@ def load_tiles(cfg: dict) -> list[dict]:
     return tiles
 
 
+def tile_kind(t: dict) -> str:
+    """A short word for what a tile does, for the web page's labels: app, link, keys..."""
+    action, target = t.get("action", ""), str(t.get("target", ""))
+    if action == "open":
+        return "link" if "://" in target else "app"
+    if action == "run":
+        return "app"
+    return action or "app"
+
+
 def hub_view(tiles: list[dict]) -> dict:
+    """The tiles for the board and the web page. The board reads label, icon and color;
+    the page also shows what each one does (kind) and its key combo (hint)."""
     return {"type": "tiles",
-            "tiles": [{k: t[k] for k in ("label", "icon", "color")} for t in tiles]}
+            "tiles": [{"label": t["label"], "icon": t["icon"], "color": t["color"],
+                       "kind": tile_kind(t),
+                       "hint": t["target"][:24] if t.get("action") == "keys" else ""}
+                      for t in tiles]}
 
 
 def lit_message(tiles: list[dict], states: dict[str, bool]) -> dict:

@@ -86,7 +86,16 @@ def browser_config(cfg: dict) -> dict:
             "longitude": num("longitude", -74.0060),
             "fahrenheit": bool(web.get("fahrenheit", True)),
             "clock_24h": bool(web.get("clock_24h", False)),
-            "located": "latitude" in web and "longitude" in web}
+            "located": "latitude" in web and "longitude" in web,
+            "host": computer_name(),
+            "theme": str(web.get("theme", "auto")).lower(),
+            "pad": bool(web.get("pad", True))}
+
+
+def computer_name() -> str:
+    """This computer's short name for the page's header, like "Studio-Mac"."""
+    name = socket.gethostname().split(".")[0]
+    return name.replace("-local", "") or "this computer"
 
 
 def lan_address() -> str:

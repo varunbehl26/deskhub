@@ -106,6 +106,13 @@ async def main():
         check(r.status_code == 404, f"path outside the page folder: {r.status_code}")
         r = await http.get(f"http://127.0.0.1:{port}/../web.py")
         check(r.status_code == 404, f"dot-dot path: {r.status_code}")
+    # A second hub on the same port says which setting to change instead of a bare OSError.
+    clash = WebHub(cfg, TOKEN, host="127.0.0.1", port=port)
+    try:
+        await clash.start()
+        check(False, "a taken port didn't stop the second hub")
+    except SystemExit as e:
+        check("[web] port" in str(e) and str(port) in str(e), f"port message: {e}")
     await hub.close()
 
     check(browser_config({})["located"] is False, "no [web] location")

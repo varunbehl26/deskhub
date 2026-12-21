@@ -81,7 +81,14 @@ const ALIASES = { claude: "ai", internet: "net", shortcuts: "tiles" };
 
 function onMessage(m) {
   const type = ALIASES[m.type] || m.type;
-  if (type === "web_config") { cfg = { ...cfg, ...m }; loadWeather(); return schedule(); }
+  if (type === "web_config") {
+    const before = placeKey();
+    cfg = { ...cfg, ...m };
+    // The first config starts the weather; later ones only when the place or units changed.
+    if (!configSeen || placeKey() !== before) loadWeather();
+    configSeen = true;
+    return schedule();
+  }
   if (type === "link") { linkOnline = m.online; renderStatus(); return schedule(); }
   S[type] = m;
   if (type === "stats") {
@@ -318,10 +325,15 @@ const wxText = (c) => (WMO[c] || ["—"])[0];
 const wxIcon = (c, day = 1) => { const w = WMO[c] || ["", "help_outline"]; return !day && w[2] ? w[2] : w[1]; };
 
 let weatherTimer = null;
+let weatherKey = "";        // which place and units the shown weather is for
+let weatherFailed = false;
+let configSeen = false;
+const placeKey = () => `${cfg.latitude},${cfg.longitude},${cfg.fahrenheit ? "F" : "C"}`;
 async function loadWeather() {
   clearTimeout(weatherTimer);
   weatherTimer = setTimeout(loadWeather, 15 * 60 * 1000);
-  const f = cfg.fahrenheit;
+  const key = placeKey(), f = cfg.fahrenheit;
+  if (key !== weatherKey) weather = null;     // don't show the old place while the new one loads
   const url = "https://api.open-meteo.com/v1/forecast?latitude=" + cfg.latitude + "&longitude=" + cfg.longitude +
     "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m" +
     "&hourly=temperature_2m,weather_code,precipitation_probability,is_day" +
@@ -330,11 +342,19 @@ async function loadWeather() {
   try {
     const r = await fetch(url);
     if (!r.ok) throw new Error(r.status);
-    weather = await r.json();
+    const data = await r.json();
+    if (key !== placeKey()) return;           // the settings changed while this was on its way
+    weather = data;
     weather.fetched = now();
+    weatherKey = key;
+    weatherFailed = false;
     schedule();
   } catch (e) {
+    if (key !== placeKey()) return;
+    weatherFailed = !weather;
+    clearTimeout(weatherTimer);
     weatherTimer = setTimeout(loadWeather, 60 * 1000);
+    schedule();
   }
 }
 const deg = (v) => (v == null ? "—" : `${Math.round(v)}°`);
@@ -374,49 +394,81 @@ $("#page").addEventListener("click", (e) => {
   if (card && card.dataset.go && !e.target.closest("button")) go(card.dataset.go);
 });
 
+// Each widget fills its card: sizes follow the card (CSS container units, see .home .card),
+// and a roomy card gets extra detail (a chart, the next hours) instead of empty space.
 const WIDGETS = {};
-WIDGETS.clock = () => { const d = new Date(); return `<div class="w-clock col grow" style="justify-content:center"><div class="t">${fmtTime(d)}</div><div class="d">${fmtDate(d)}</div></div>`; };
+const wEmpty = (ic, text) => `<div class="w-empty">${icon(ic)}<span>${esc(text)}</span></div>`;
+const wHead = (ic, text, extra = "") => `<div class="w-title">${icon(ic)}<span class="ellipsis">${esc(text)}</span>${extra}</div>`;
+const usageColor = (p) => (p > 85 ? "var(--bad)" : p > 60 ? "var(--warn)" : "var(--accent)");
 
-WIDGETS.claude = WIDGETS.ai = (g) => {
+WIDGETS.clock = () => { const d = new Date(); return `<div class="w-clock"><div class="t">${fmtTime(d)}</div><div class="d">${fmtDate(d)}</div></div>`; };
+
+function sparkBars(values, color = "var(--accent)") {
+  const max = Math.max(1, ...values), n = values.length || 1, W = 100, gap = 2, bw = (W - gap * (n - 1)) / n;
+  return `<svg class="w-spark" viewBox="0 0 ${W} 40" preserveAspectRatio="none">${values.map((v, i) => {
+    const h = Math.max(1.5, (v / max) * 38);
+    return `<rect x="${i * (bw + gap)}" y="${40 - h}" width="${bw}" height="${h}" rx="1.2" fill="${color}" opacity="${i === n - 1 ? 1 : 0.5}"/>`;
+  }).join("")}</svg>`;
+}
+
+function sparkLine(data, color, max = 100) {
+  const pts = data.map((v, i) => (v == null || v < 0 ? null : [(i + 60 - data.length) / 59 * 100, 40 - (clamp(v, 0, max) / max) * 38 - 1]));
+  let d = "", pen = false;
+  for (const p of pts) { if (!p) { pen = false; continue; } d += `${pen ? "L" : "M"}${p[0].toFixed(2)},${p[1].toFixed(2)}`; pen = true; }
+  return `<path d="${d}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`;
+}
+
+WIDGETS.claude = WIDGETS.ai = () => {
   const a = S.ai;
   const name = { claude: "Claude Code", codex: "Codex", antigravity: "Antigravity" }[a?.provider] || "Claude Code";
-  const head = `<div class="w-title">${icon("auto_awesome")} ${name}</div>`;
-  if (!a) return head + `<div class="muted">Waiting for usage…</div>`;
+  const head = wHead("auto_awesome", name);
+  if (!a) return head + wEmpty("hourglass_empty", "Waiting for usage…");
   const lim = a.limits || {};
   const used = (w) => (lim.remaining ? 100 - (w?.pct || 0) : w?.pct || 0);
   const rows = [];
   if (lim.five_hour) rows.push(["5-hour", used(lim.five_hour), lim.five_hour.reset]);
   if (lim.seven_day) rows.push(["Weekly", used(lim.seven_day), lim.seven_day.reset]);
-  const body = rows.length ? rows.map(([n, p, r]) => `
-      <div class="row small"><span class="grow">${n}</span><b class="num">${Math.round(p)}%</b><span class="muted">${r ? "resets " + fmtIn(r) : ""}</span></div>
-      ${bar(p, p > 85 ? "var(--bad)" : p > 60 ? "var(--warn)" : "var(--accent)")}`).join("")
-    : lim.signin ? `<div class="muted">Sign in to ${name} again to see limits.</div>` : "";
-  return head + `<div class="col">${body}<div class="row small muted"><span>Today ${fmtTokens(a.today?.tokens)} tokens</span><span>· ${a.today?.messages || 0} messages</span></div></div>`;
+  const limits = rows.map(([n, p, r]) => `<div class="w-limit">
+      <div class="w-row"><span class="w-label">${n}</span><b class="w-num">${Math.round(p)}%</b><span class="w-sub">${r ? "resets in " + fmtIn(r) : ""}</span></div>
+      <div class="w-bar"><i style="width:${clamp(p, 0, 100)}%;background:${usageColor(p)}"></i></div></div>`).join("");
+  const signin = !rows.length && lim.signin ? `<div class="w-sub">Sign in to ${esc(name)} again to see limits.</div>` : "";
+  const days = a.days || [];
+  return head + `<div class="w-body">${limits}${signin}
+    ${days.length ? `<div class="w-extra">${sparkBars(days)}</div>` : ""}
+    <div class="w-foot"><span><b>${fmtTokens(a.today?.tokens)}</b> tokens today</span><span><b>${a.today?.messages || 0}</b> messages</span>
+      ${a.block?.active ? `<span>block ends in <b>${fmtIn(a.block.reset)}</b></span>` : ""}</div></div>`;
 };
 
 WIDGETS.events = (g) => {
-  const ev = upcoming().slice(0, g.h >= 2 ? 8 : 3);
-  const head = `<div class="w-title">${icon("event")} Up next</div>`;
-  if (!ev.length) return head + `<div class="muted">Nothing coming up</div>`;
+  const ev = upcoming().slice(0, g.h >= 3 ? 12 : g.h >= 2 ? 9 : 4);
+  const head = wHead("event", "Up next");
+  if (!S.events) return head + wEmpty("hourglass_empty", "Waiting for your calendar…");
+  if (!ev.length) return head + wEmpty("event_available", "Nothing coming up");
   let lastDay = "";
-  return head + `<div class="col" style="gap:2px;overflow:hidden">${ev.map((e) => {
-    const d = new Date(e.start * 1000), day = dayLabel(d);
-    const sep = day !== lastDay ? `<div class="small muted" style="margin-top:6px">${day}</div>` : "";
+  const t = now();
+  return head + `<div class="w-events">${ev.map((e) => {
+    const d = new Date(e.start * 1000), day = dayLabel(new Date(Math.max(e.start, t) * 1000));
+    const sep = day !== lastDay ? `<div class="w-day">${day}</div>` : "";
     lastDay = day;
-    return `${sep}<div class="ev-mini"><span class="dot" style="background:${esc(e.color)}"></span>
-      <span class="muted num" style="width:58px;flex:0 0 auto">${e.all_day ? "All day" : fmtTimeShort(d)}</span>
-      <span class="ellipsis grow">${esc(e.title)}</span></div>`;
+    const live = !e.all_day && e.start <= t && e.end > t;
+    return `${sep}<div class="w-ev ${live ? "live" : ""}"><span class="dot" style="background:${esc(e.color)}"></span>
+      <span class="when">${e.all_day ? "All day" : live ? "Now" : fmtTimeShort(d)}</span>
+      <span class="ellipsis grow">${esc(e.title)}</span>${e.loc ? `<span class="loc ellipsis">${esc(e.loc)}</span>` : ""}</div>`;
   }).join("")}</div>`;
 };
 
 WIDGETS.weather = () => {
   const c = weather?.current;
-  const head = `<div class="w-title">${icon("wb_sunny")} ${esc(cfg.city || "Weather")}</div>`;
-  if (!c) return head + `<div class="muted">Loading…</div>`;
+  const head = wHead("wb_sunny", cfg.city || "Weather");
+  if (!c) return head + wEmpty("cloud_sync", weatherFailed ? "Can't reach the weather service" : "Loading the weather…");
   const d = weather.daily;
-  return head + `<div class="row grow"><span class="mi" style="font-size:52px;color:var(--warn)">${wxIcon(c.weather_code, c.is_day)}</span>
-    <div><div class="big">${deg(c.temperature_2m)}</div><div class="small muted">${wxText(c.weather_code)}</div></div>
-    <div class="grow"></div><div class="small muted" style="text-align:right">H ${deg(d?.temperature_2m_max?.[0])}<br>L ${deg(d?.temperature_2m_min?.[0])}</div></div>`;
+  const hours = nextHours(7).slice(1);
+  return head + `<div class="w-body">
+    <div class="w-wx"><span class="mi w-wx-icon">${wxIcon(c.weather_code, c.is_day)}</span>
+      <div class="grow"><div class="w-temp">${deg(c.temperature_2m)}</div><div class="w-sub">${wxText(c.weather_code)} · feels ${deg(c.apparent_temperature)}</div></div>
+      <div class="w-hilo"><span>H <b>${deg(d?.temperature_2m_max?.[0])}</b></span><span>L <b>${deg(d?.temperature_2m_min?.[0])}</b></span></div></div>
+    <div class="w-extra w-hours">${hours.map((h) => `<div><span>${fmtTimeShort(h.t).replace(":00", "")}</span>${icon(wxIcon(h.code, h.day))}<b>${deg(h.temp)}</b></div>`).join("")}</div>
+  </div>`;
 };
 
 function mediaNow() {
@@ -429,61 +481,74 @@ const livePos = (m, clk) => Math.min(m.dur || 0, (clk.pos || 0) + (m.playing ? n
 
 WIDGETS.media = () => {
   const cur = mediaNow();
-  if (!cur) return `<div class="w-title">${icon("music_note")} Now playing</div><div class="muted">Nothing playing</div>`;
-  const { m, art, pos } = cur;
+  if (!cur) return wHead("music_note", "Now playing") + wEmpty("music_off", "Nothing playing");
+  const { m, art, pos, kind } = cur;
+  const controls = m.controls !== false;
   return `<div class="w-media"><div class="art" style="${art ? `background-image:url(${art.url})` : ""}">${art ? "" : icon("music_note")}</div>
-    <div class="grow col" style="gap:4px"><b class="ellipsis">${esc(m.title)}</b><span class="small muted ellipsis">${esc(m.artist)}</span>
-    ${m.dur ? bar((pos / m.dur) * 100) : ""}
-    <div class="row"><button class="btn round" style="width:44px;height:44px" data-media="prev">${icon("skip_previous")}</button>
-    <button class="btn round" style="width:44px;height:44px" data-media="toggle">${icon(m.playing ? "pause" : "play_arrow")}</button>
-    <button class="btn round" style="width:44px;height:44px" data-media="next">${icon("skip_next")}</button></div></div></div>`;
+    <div class="w-media-info"><span class="w-sub ellipsis">${esc(m.source || m.name || "")}</span>
+      <b class="w-song ellipsis">${esc(m.title)}</b><span class="w-artist ellipsis">${esc(m.artist)}</span>
+      ${m.dur ? `<div class="w-bar thin"><i style="width:${clamp((pos / m.dur) * 100, 0, 100)}%"></i></div>
+        <div class="w-times"><span>${fmtMMSS(pos)}</span><span>${fmtMMSS(m.dur)}</span></div>` : ""}
+      ${controls ? `<div class="w-controls"><button class="btn round" data-media="prev" data-kind="${kind}">${icon("skip_previous")}</button>
+        <button class="btn round primary" data-media="toggle" data-kind="${kind}">${icon(m.playing ? "pause" : "play_arrow")}</button>
+        <button class="btn round" data-media="next" data-kind="${kind}">${icon("skip_next")}</button></div>` : ""}
+    </div></div>`;
 };
 
 WIDGETS.stats = () => {
   const s = S.stats;
-  const head = `<div class="w-title">${icon("speed")} PC</div>`;
-  if (!s) return head + `<div class="muted">Waiting for the PC…</div>`;
+  const head = wHead("speed", s?.cpu_name || "PC");
+  if (!s) return head + wEmpty("hourglass_empty", "Waiting for the PC…");
   const ram = s.ram_total ? (s.ram_used / s.ram_total) * 100 : 0;
   const rows = [["CPU", s.cpu, "var(--cpu)"]];
   if (s.gpu != null) rows.push(["GPU", s.gpu, "var(--gpu)"]);
   rows.push(["RAM", ram, "var(--ram)"]);
-  return head + `<div class="stat-mini">${rows.map(([n, v, c]) => `<span class="muted">${n}</span>${bar(v, c)}<b class="num">${Math.round(v)}%</b>`).join("")}</div>`;
+  const hasGpu = statsHist.some((x) => x.gpu != null);
+  return head + `<div class="w-body">${rows.map(([n, v, c]) => `<div class="w-stat"><span class="w-label">${n}</span>
+      <div class="w-bar"><i style="width:${clamp(v, 0, 100)}%;background:${c}"></i></div><b class="w-num">${Math.round(v)}%</b></div>`).join("")}
+    <div class="w-extra"><svg class="w-spark" viewBox="0 0 100 40" preserveAspectRatio="none">
+      ${sparkLine(statsHist.map((x) => x.cpu), "var(--cpu)")}${hasGpu ? sparkLine(statsHist.map((x) => x.gpu), "var(--gpu)") : ""}</svg></div>
+    <div class="w-foot"><span>${icon("arrow_downward")} ${fmtRate(s.net_down)}</span><span>${icon("arrow_upward")} ${fmtRate(s.net_up)}</span><span>Disk ${Math.round(s.disk || 0)}%</span></div></div>`;
 };
 
 WIDGETS.net = WIDGETS.internet = () => {
   const n = S.net;
-  const head = `<div class="w-title">${icon("wifi")} Internet</div>`;
-  if (!n) return head + `<div class="muted">Waiting…</div>`;
-  return head + `<div class="row"><span class="mi" style="color:${n.online ? "var(--good)" : "var(--bad)"}">${n.online ? "check_circle" : "error"}</span>
-    <b>${n.online ? "Online" : "Offline"}</b><span class="muted small">${n.latency_ms != null ? Math.round(n.latency_ms) + " ms" : ""}</span></div>
-    ${lineChart([{ data: n.hist || [], color: "var(--accent)" }], { max: Math.max(50, ...(n.hist || [0])), h: 50 })}`;
+  const head = wHead("wifi", "Internet");
+  if (!n) return head + wEmpty("hourglass_empty", "Waiting…");
+  const hist = n.hist || [];
+  return head + `<div class="w-body"><div class="w-row"><span class="mi w-state" style="color:${n.online ? "var(--good)" : "var(--bad)"}">${n.online ? "check_circle" : "error"}</span>
+      <b class="w-num">${n.online ? "Online" : "Offline"}</b><span class="w-sub">${n.latency_ms != null ? Math.round(n.latency_ms) + " ms" : ""}${n.loss_pct ? ` · ${n.loss_pct}% loss` : ""}</span></div>
+    <div class="w-extra"><svg class="w-spark" viewBox="0 0 100 40" preserveAspectRatio="none">${sparkLine(hist, "var(--accent)", Math.max(50, ...hist))}</svg></div>
+    <div class="w-foot"><span>${fmtBytes(n.today_bytes)} today</span>${n.speed ? `<span>${n.speed.down_mbps} Mbps down</span>` : ""}</div></div>`;
 };
 
 WIDGETS.printer = () => {
   const p = S.printer?.printers?.[0];
-  const head = `<div class="w-title">${icon("print")} ${esc(p?.name || "3D printer")}</div>`;
-  if (!p) return head + `<div class="muted">No printer</div>`;
-  return head + `<div class="row"><b>${esc(prettyState(p.state))}</b><span class="grow"></span><span class="num">${p.pct || 0}%</span></div>
-    ${bar(p.pct)}<div class="small muted ellipsis" style="margin-top:6px">${esc(p.file)}${p.remaining_min ? " · " + fmtMins(p.remaining_min) + " left" : ""}</div>`;
+  const head = wHead("print", p?.name || "3D printer");
+  if (!p) return head + wEmpty("print_disabled", "No printer");
+  return head + `<div class="w-body"><div class="w-row"><b class="w-label">${esc(prettyState(p.state))}</b><b class="w-num">${p.pct || 0}%</b>
+      <span class="w-sub">${p.remaining_min ? fmtMins(p.remaining_min) + " left" : ""}</span></div>
+    <div class="w-bar"><i style="width:${clamp(p.pct || 0, 0, 100)}%;background:${p.error ? "var(--bad)" : "var(--accent)"}"></i></div>
+    <div class="w-foot"><span class="ellipsis">${esc(p.file)}</span>${p.nozzle != null ? `<span>${Math.round(p.nozzle)}° nozzle</span>` : ""}${p.bed != null ? `<span>${Math.round(p.bed)}° bed</span>` : ""}</div></div>`;
 };
 
 WIDGETS.game = () => {
   const st = S.steam;
   const p = st?.playing;
   const g = p || st?.recent?.[0];
-  const head = `<div class="w-title">${icon("sports_esports")} ${p ? "Playing" : "Recent"}</div>`;
-  if (!g) return head + `<div class="muted">No games yet</div>`;
+  const head = wHead("sports_esports", p ? "Playing" : "Recent game");
+  if (!g) return head + wEmpty("sports_esports", "No games yet");
   const img = IMG[`STM1:${g.appid}:0`] || IMG[`STM1:${g.appid}:1`];
-  return head + `<div class="row">${img ? `<img src="${img.url}" style="height:64px;border-radius:8px">` : ""}
-    <div class="grow"><b class="ellipsis" style="display:block">${esc(g.name)}</b><span class="small muted">${p ? fmtMMSS(steamClock.s + now() - steamClock.at) : fmtMins(g.total_min) + " total"}</span></div></div>`;
+  return head + `<div class="w-game">${img ? `<img src="${img.url}" alt="">` : ""}
+    <div class="grow"><b class="w-song ellipsis">${esc(g.name)}</b><div class="w-sub">${p ? "This session " + fmtMMSS(steamClock.s + now() - steamClock.at) : fmtMins(g.total_min) + " played"}</div></div></div>`;
 };
 
 WIDGETS.github = (g) => {
   const gh = S.github;
-  const head = `<div class="w-title">${icon("code")} GitHub</div>`;
-  if (!gh) return head + `<div class="muted">Waiting…</div>`;
+  const head = wHead("code", "GitHub");
+  if (!gh) return head + wEmpty("hourglass_empty", "Waiting…");
   const weeks = g.w >= 4 ? 53 : g.w >= 3 ? 30 : 18;
-  return head + contribGrid(gh, weeks) + `<div class="row small muted" style="margin-top:8px"><span>${gh.today} today</span><span>· ${gh.streak} day streak</span><span>· ${gh.total} this year</span></div>`;
+  return head + `<div class="w-body">${contribGrid(gh, weeks)}<div class="w-foot"><span><b>${gh.today}</b> today</span><span><b>${gh.streak}</b> day streak</span><span><b>${gh.total}</b> this year</span></div></div>`;
 };
 
 // Stats
@@ -964,6 +1029,8 @@ document.addEventListener("gesturestart", (e) => e.preventDefault());
 renderNav();
 tick();
 setInterval(tick, 1000);
-loadWeather();
+// The weather waits for the companion's settings (place, units); without them
+// for a while (the PC is off), it falls back to the defaults.
+setTimeout(() => { if (!configSeen) loadWeather(); }, 8000);
 connect();
 render(true);

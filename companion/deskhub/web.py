@@ -11,6 +11,7 @@ The page itself (deskhub/web_static) is served to anyone on the network; the dat
 the commands need the token.
 """
 import asyncio
+import errno
 import json
 import logging
 import mimetypes
@@ -238,11 +239,22 @@ class WebHub:
                 self.viewers.discard(v)
 
     async def start(self):
-        self.server = await websockets.serve(self.handler, self.host, self.port, process_request=self.process_request,
-                                             max_size=2**22, ping_interval=20, ping_timeout=20)
+        try:
+            self.server = await self._serve()
+        except OSError as e:
+            if e.errno in (errno.EADDRINUSE, 10048):     # 10048: Windows' WSAEADDRINUSE
+                why = (f"Port {self.port} is already used by another program, so the web page can't start. "
+                       f"Set [web] port in config.toml to a free one, like {self.port + 1}.")
+                log.error(why)
+                raise SystemExit(why) from None
+            raise
         self.port = list(self.server.sockets)[0].getsockname()[1]
         log.info("web hub ready: open %s on your iPad or any browser on this network", self.page_url)
         return self
+
+    def _serve(self):
+        return websockets.serve(self.handler, self.host, self.port, process_request=self.process_request,
+                                max_size=2**22, ping_interval=20, ping_timeout=20)
 
     async def close(self):
         if self.server:

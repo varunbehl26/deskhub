@@ -31,6 +31,7 @@ from .on_air import OnAir
 from .pages import enabled_pages, home_grid, home_message, layout_message, pc_sleep_mode
 from .pc_power import PowerWatch
 from .printer import PrinterService
+from .orca import OrcaService, PairingError as OrcaPairingError
 from .shortcuts import hub_view, lit_message, load_tiles, run_tile
 from .stats import Stats
 from .text import table
@@ -451,6 +452,38 @@ class Companion:
         finally:
             service.stop()  # lets each printer connection close cleanly on exit
 
+    async def agents_loop(self):
+        """Orca agent sessions from the paired Macs, for the Agents page."""
+        self.orca = OrcaService(self.cfg)
+        self.orca.start()
+        sent = None
+        while True:
+            try:
+                await asyncio.wait_for(self.orca.dirty.wait(), 30)
+            except asyncio.TimeoutError:
+                pass
+            self.orca.dirty.clear()
+            msg = self.orca.message()
+            if msg != sent or not msg["hosts"]:
+                sent = msg
+                await self.send(msg)
+            await asyncio.sleep(0.5)        # several Macs changing at once go out together
+
+    async def orca_command(self, msg: dict):
+        orca = getattr(self, "orca", None)
+        if orca is None:
+            return
+        try:
+            if msg.get("type") == "orca_pair":
+                text = await orca.pair(str(msg.get("name", "")), str(msg.get("link", "")))
+            else:
+                text = orca.remove(str(msg.get("name", "")))
+            ok = not text.startswith(("That Mac",))
+        except Exception as e:
+            ok, text = False, (str(e) if isinstance(e, OrcaPairingError) else "Couldn't reach Orca at the link's address: is that Mac on this network?")
+            log.info("orca pairing failed: %s", e)
+        await self.send({"type": "orca_result", "ok": ok, "text": text, "at": time.time()})
+
     async def steam_loop(self):
         if not (self.steam.use_steam and steam_installed()) and not self.steam.custom.games:
             return
@@ -643,6 +676,8 @@ class Companion:
             asyncio.create_task(self.speedtest())
         elif kind == "steam_launch" and self.steam:
             await asyncio.to_thread(self.steam.launch, int(msg.get("appid", 0)))
+        elif kind in ("orca_pair", "orca_remove"):
+            asyncio.create_task(self.orca_command(msg))
         elif kind == "shortcut":
             i = int(msg.get("id", -1))
             if 0 <= i < len(self.tiles):
@@ -743,6 +778,8 @@ class Companion:
             asyncio.create_task(self.printer_loop())
         if self.steam:
             asyncio.create_task(self.steam_loop())
+        if getattr(self, "web", None) or self.cfg.get("orca"):
+            asyncio.create_task(self.agents_loop())
         if self.github:
             asyncio.create_task(self.github_loop())
         if self.net:

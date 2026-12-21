@@ -797,6 +797,10 @@ No board? The companion can show Desk Hub in a web browser instead: an iPad prop
 
 **The Pad page** opens first: a big dot-matrix clock, the weather, now playing with play and pause, a mic tile (LIVE or MUTED, tap to switch), your shortcuts labelled by what they do (open an app or a link, press keys), and a volume column you drag. It uses the first `[[shortcuts]]` with the `mic` action as the mic tile; volume shortcuts stay on the Shortcuts page. Turn it off with `pad = false`.
 
+**The Agents page** shows your [Orca](https://github.com/stablyai/orca) agent sessions from every Mac you pair: how many are working, need you or are done, then a card per workspace (ticket, title, last message, how long ago, which Mac), grouped like Orca's agents. Cards that need you come first and the page chimes when a new one does; the Pad page's header shows the count too.
+
+To pair a Mac: in Orca on that Mac, choose to pair a phone (or run `orca pair --mobile`), copy the `orca://pair?code=…` link, then on the Agents page tap the Macs button, paste the link and tap **Pair**. Desk Hub connects to that Mac's Orca the way Orca's phone app does, directly over your network (or Tailscale) and end-to-end encrypted, and only reads the session list. Your phone stays paired. Pairings made on the page are kept in `~/.deskhub/orca.json`; you can also list them under `[[orca]]` in `config.toml`. Only the Mac running the companion needs Desk Hub. Orca's cloud relay isn't used, so the Macs must be reachable on the network.
+
 **Themes:** `ink` (dark, dot-matrix), `paper` (the same on light paper) and `classic` (the board's look). Set `theme` under `[web]`; the default `auto` follows the iPad's light or dark mode. The ◐ button at the top right of the Pad page switches theme on that device.
 
 The token comes from `[web] token`, else `[hub] token`, else one made up once and kept in `~/.deskhub/web_token`. The page asks for it if it's missing or wrong.

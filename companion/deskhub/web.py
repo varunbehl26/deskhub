@@ -32,7 +32,7 @@ DEFAULT_PORT = 8765
 TOKEN_FILE = pathlib.Path.home() / ".deskhub" / "web_token"
 # What a browser may send on to the companion: the same commands the board sends.
 COMMANDS = {"media", "media_server", "alert_action", "break_action", "focus", "volume",
-            "speedtest", "steam_launch", "shortcut"}
+            "speedtest", "steam_launch", "shortcut", "orca_pair", "orca_remove"}
 # Replayed to a browser that joins late. Everything else the companion sends is
 # also "latest wins", so a dict by type is the whole state.
 MAX_VIEWERS = 8
@@ -89,7 +89,8 @@ def browser_config(cfg: dict) -> dict:
             "located": "latitude" in web and "longitude" in web,
             "host": computer_name(),
             "theme": str(web.get("theme", "auto")).lower(),
-            "pad": bool(web.get("pad", True))}
+            "pad": bool(web.get("pad", True)),
+            "agents": bool(web.get("agents", True))}
 
 
 def computer_name() -> str:

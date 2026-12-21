@@ -20,6 +20,14 @@ token = "change-me"
 # clock_24h = false
 # theme = "auto"         # "ink" (dark dots), "paper" (light dots), "classic"; auto follows the iPad
 # pad = true             # the Pad page first: clock, weather, now playing, mic, shortcuts, volume
+# agents = true          # the Agents page: Orca sessions from your paired Macs
+
+# Orca agent sessions for the Agents page. Easiest: pair from the page itself (Agents, then
+# the Macs button). Or list each Mac here with the link from Orca's "pair a phone" option
+# (or `orca pair --mobile`). The link holds a device token: keep config.toml private.
+# [[orca]]
+# name = "Studio Mac"
+# link = "orca://pair?code=..."
 
 # Only for an installed or portable release: where the Desk Hub repo's firmware
 # folder is, so Wi-Fi, city and units can be changed and the firmware built.

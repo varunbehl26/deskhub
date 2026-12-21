@@ -148,8 +148,8 @@ function schedule() {
 
 function pages() {
   const p = S.layout?.pages?.length ? S.layout.pages : ["home", "stats", "ai", "calendar", "weather", "media", "volume", "timer", "shortcuts"];
-  const list = p.map((x) => (x === "internet" ? "network" : x)).filter((x) => x !== "pad");
-  return cfg.pad === false ? list : ["pad", ...list];
+  const list = p.map((x) => (x === "internet" ? "network" : x)).filter((x) => x !== "pad" && x !== "agents");
+  return [...(cfg.pad === false ? [] : ["pad"]), ...(cfg.agents === false ? [] : ["agents"]), ...list];
 }
 
 function applyLayout() {
@@ -258,7 +258,7 @@ function tick() {
   $("#dim-date").textContent = fmtDate(d);
   timer.tick();
   checkSleep();
-  if (["pad", "home", "media", "timer", "games", "ai"].includes(page)) schedule();
+  if (["pad", "agents", "home", "media", "timer", "games", "ai"].includes(page)) schedule();
   if (timer.running) renderNav();
 }
 

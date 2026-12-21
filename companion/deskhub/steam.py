@@ -10,6 +10,8 @@ import logging
 import os
 import pathlib
 import struct
+import subprocess
+import sys
 import time
 
 import httpx
@@ -495,5 +497,8 @@ class Steam:
         if is_custom(appid):
             return bool(self.custom) and self.custom.launch(appid)
         log.info("launching Steam game %s", appid)
-        os.startfile(f"steam://rungameid/{appid}")
+        if sys.platform == "darwin":
+            subprocess.Popen(["open", f"steam://rungameid/{appid}"])
+        else:
+            os.startfile(f"steam://rungameid/{appid}")
         return True

@@ -251,6 +251,10 @@ def label_devices(devices: list[dict]) -> list[dict]:
 
 def read() -> dict:
     """The "volume" message for the board."""
+    if sys.platform == "darwin":
+        from . import macos
+
+        return macos.volume_message()
     msg = {"type": "volume", "found": False, "vol": 0, "mute": False, "apps": [], "devices": []}
     if sys.platform != "win32":
         return msg
@@ -329,6 +333,11 @@ def set_device(target: int):
 
 
 def command(cmd: str, target: int, value: int):
+    if sys.platform == "darwin":
+        from . import macos
+
+        macos.volume_command(cmd, target, value)
+        return
     if sys.platform != "win32":
         return
     if cmd == "set":

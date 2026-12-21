@@ -1,14 +1,17 @@
-"""Start the companion when you sign in to Windows, hidden (no console window).
+"""Start the companion when you sign in, hidden (no console window).
 
     uv run deskhub-install            # add the login shortcut
     uv run deskhub-install --remove   # take it away again
 
-It puts a shortcut in your Startup folder that runs the companion with pythonw,
-so no terminal window opens. Its log goes to ~/.deskhub/companion.log.
+On Windows it puts a shortcut in your Startup folder that runs the companion with
+pythonw, so no terminal window opens. On a Mac it adds a launch agent
+(~/Library/LaunchAgents), which also starts the companion again if it stops.
+Either way its log goes to ~/.deskhub/companion.log.
 """
 import argparse
 import os
 import pathlib
+import plistlib
 import subprocess
 import sys
 
@@ -16,6 +19,9 @@ from .appdirs import FROZEN, app_dir, default_config, hidden_python, tool_comman
 
 COMPANION_DIR = app_dir()
 LINK_NAME = "Desk Hub companion.lnk"
+MAC = sys.platform == "darwin"
+AGENT_LABEL = "com.deskhub.companion"
+LOG = pathlib.Path.home() / ".deskhub" / "companion.log"
 
 
 def startup_dir() -> pathlib.Path:
@@ -24,7 +30,48 @@ def startup_dir() -> pathlib.Path:
 
 
 def link_path() -> pathlib.Path:
+    if MAC:
+        return pathlib.Path.home() / "Library" / "LaunchAgents" / f"{AGENT_LABEL}.plist"
     return startup_dir() / LINK_NAME
+
+
+def mac_config(config: pathlib.Path | None) -> pathlib.Path:
+    """The config the companion finds when started in its own folder, as a terminal start would."""
+    if config:
+        return config.resolve()
+    here = COMPANION_DIR / "config.toml"
+    return (here if here.is_file() else default_config()).resolve()
+
+
+def agent_plist(config: pathlib.Path, python: str = sys.executable) -> dict:
+    return {
+        "Label": AGENT_LABEL,
+        "ProgramArguments": [python, "-m", "deskhub", "--config", str(config)],
+        "WorkingDirectory": str(COMPANION_DIR),
+        "RunAtLoad": True,
+        "KeepAlive": {"SuccessfulExit": False},     # restart after a crash, not after a quit
+        "ThrottleInterval": 10,
+        "StandardOutPath": str(LOG),
+        "StandardErrorPath": str(LOG),
+        "ProcessType": "Interactive",               # media and volume need the user's session
+    }
+
+
+def _launchctl(*args) -> subprocess.CompletedProcess:
+    return subprocess.run(["launchctl", *args], capture_output=True, text=True)
+
+
+def install_mac(config: pathlib.Path | None = None) -> pathlib.Path:
+    plist = link_path()
+    plist.parent.mkdir(parents=True, exist_ok=True)
+    LOG.parent.mkdir(parents=True, exist_ok=True)
+    domain = f"gui/{os.getuid()}"
+    _launchctl("bootout", domain, str(plist))       # an older copy, if any
+    plist.write_bytes(plistlib.dumps(agent_plist(mac_config(config))))
+    r = _launchctl("bootstrap", domain, str(plist))
+    if r.returncode != 0:
+        raise RuntimeError(f"launchctl bootstrap failed: {r.stderr.strip()}")
+    return plist
 
 
 def pythonw() -> pathlib.Path:
@@ -43,6 +90,8 @@ def installed() -> bool:
 
 def install(config: pathlib.Path | None = None) -> pathlib.Path:
     """Create (or refresh) the Startup shortcut. Returns its path."""
+    if MAC:
+        return install_mac(config)
     config = (config or default_config()).resolve()
     link = link_path()
     link.parent.mkdir(parents=True, exist_ok=True)
@@ -62,6 +111,8 @@ def remove() -> bool:
     """Delete the shortcut. Returns whether there was one."""
     link = link_path()
     if link.is_file():
+        if MAC:
+            _launchctl("bootout", f"gui/{os.getuid()}", str(link))
         link.unlink()
         return True
     return False
@@ -72,9 +123,15 @@ def main():
     ap.add_argument("--remove", action="store_true", help="stop starting with Windows")
     ap.add_argument("--config", help="config.toml to use (default: the companion's)")
     args = ap.parse_args()
+    system = "your Mac" if MAC else "Windows"
     if args.remove:
-        print("Removed: the companion no longer starts with Windows." if remove()
-              else "The companion wasn't set to start with Windows.")
+        print(f"Removed: the companion no longer starts with {system}." if remove()
+              else f"The companion wasn't set to start with {system}.")
+        return
+    if MAC:
+        plist = install(pathlib.Path(args.config) if args.config else None)
+        print(f"Done: the companion runs now and starts hidden when you log in ({plist}).\n"
+              f"Its log is ~/.deskhub/companion.log. To undo: {command()} --remove")
         return
     if not pythonw().is_file():
         sys.exit(f"{pythonw()} is missing. Install Desk Hub again." if FROZEN else

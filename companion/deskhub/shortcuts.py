@@ -131,12 +131,28 @@ def run_tile(tile: dict, media=None):
         subprocess.Popen(target, shell=True, creationflags=flags)
     elif action == "open":
         path = os.path.expandvars(os.path.expanduser(target))
-        os.startfile(path)
+        if sys.platform == "darwin":
+            from . import macos
+
+            macos.open_target(path)
+        else:
+            os.startfile(path)
+    elif action == "volume" and sys.platform == "darwin":
+        from . import macos
+
+        if target == "mute":
+            macos.set_output_muted(macos.volume_settings().get("output muted") != "true")
+        else:
+            macos.step_volume(6 if target == "up" else -6)
     elif action == "volume":
         _tap({"up": "media_volume_up", "down": "media_volume_down",
               "mute": "media_volume_mute"}[target])
     elif action == "mic":
         raise RuntimeError("mic tiles run on the audio thread")  # see Companion.handle
+    elif action == "lock" and sys.platform == "darwin":
+        from . import macos
+
+        macos.lock_screen()
     elif action == "lock":
         ctypes.windll.user32.LockWorkStation()
     elif action == "media" and media is not None:

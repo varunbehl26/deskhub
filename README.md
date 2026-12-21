@@ -806,6 +806,34 @@ Good to know:
 - `[pages]`, `[home] grid`, `[display]` night hours and PC sleep work the same as on the board. In portrait the Home widgets stack in two columns.
 - The page and its data travel unencrypted on your network, like the board's. Use a network you trust.
 
+### On a Mac
+
+The companion also runs on a Mac, which suits the web page well: no board, and the iPad shows your Mac.
+
+```sh
+curl -LsSf https://astral.sh/uv/install.sh | sh     # if you don't have uv
+git clone https://github.com/zacharyinserra/deskhub
+cd deskhub/companion
+uv sync
+cp config.example.toml config.toml                  # then add the [web] section above
+uv run python -m deskhub
+```
+
+`uv run deskhub-install` starts it hidden every time you log in (a launch agent), and `uv run deskhub-install --remove` stops that. The log is in `~/.deskhub/companion.log`.
+
+What works on a Mac:
+
+| | |
+| --- | --- |
+| Works as on Windows | Calendar, Weather, AI usage, Internet, GitHub, 3D printers, Timer and Pomodoro, waiting alerts, break reminders |
+| PC stats | CPU, RAM, network and disk; GPU load on Apple silicon (no GPU temperature or VRAM) |
+| Now playing | Spotify and Apple Music, with cover art, play/pause, next, previous and seeking. Not browsers or other players yet |
+| Volume | The Mac's volume and mute. No per-app volume, which macOS doesn't have. To switch between speakers and headphones from the iPad, `brew install switchaudio-osx` |
+| Shortcuts | `open`, `run`, `volume`, `media` and `mic` tiles work. `lock` turns the display off, which locks the Mac when **System Settings → Lock Screen** asks for the password at once. `keys` tiles need **System Settings → Privacy & Security → Accessibility** for Terminal (or for Python, when started at login) |
+| Not yet | The on air light, and blanking the page when the Mac's display sleeps |
+
+The first time it asks Spotify or Music what's playing, macOS asks whether Terminal (or Python) may control it: choose **OK**. If you said no, turn it back on under **System Settings → Privacy & Security → Automation**.
+
 ## Troubleshooting
 
 - **Flashing won't start**: hold **BOOT**, tap **RESET**, let go of **BOOT**, and run setup again. Also try a different cable, since some only carry power.

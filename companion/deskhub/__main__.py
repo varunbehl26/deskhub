@@ -62,6 +62,17 @@ def single_instance() -> bool:
     """True if no other companion runs for this user (a named Windows mutex)."""
     global _instance_mutex
     if sys.platform != "win32":
+        # macOS and Linux: a lock on a file, let go by the system when the process ends.
+        import fcntl
+
+        LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+        _instance_mutex = open(LOG_FILE.parent / "companion.lock", "w")
+        try:
+            fcntl.flock(_instance_mutex, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            _instance_mutex.close()
+            _instance_mutex = None
+            return False
         return True
     import ctypes
 
@@ -74,6 +85,10 @@ def single_instance() -> bool:
 def release_instance():
     """Let another companion start (before restarting this one)."""
     global _instance_mutex
+    if _instance_mutex and sys.platform != "win32":
+        _instance_mutex.close()     # closing the file lets go of the lock
+        _instance_mutex = None
+        return
     if _instance_mutex:
         import ctypes
 
@@ -705,7 +720,7 @@ class Companion:
 
     async def run(self):
         self.loop = asyncio.get_running_loop()
-        if self.web:
+        if getattr(self, "web", None):
             await self.web.start()
         if self.power:
             self.power.start()

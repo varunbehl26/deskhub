@@ -38,7 +38,8 @@ class POWERBROADCAST_SETTING(ctypes.Structure):
 
 
 LRESULT = ctypes.c_ssize_t
-WNDPROC = ctypes.WINFUNCTYPE(LRESULT, wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM)
+# WINFUNCTYPE only exists on Windows; elsewhere this module only needs to import.
+WNDPROC = getattr(ctypes, "WINFUNCTYPE", ctypes.CFUNCTYPE)(LRESULT, wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM)
 
 
 class WNDCLASSW(ctypes.Structure):

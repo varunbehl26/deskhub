@@ -20,6 +20,10 @@ class _LastInput(ctypes.Structure):
 
 def idle_seconds() -> float:
     """Seconds since the last key press or mouse movement."""
+    if sys.platform == "darwin":
+        from . import macos
+
+        return macos.idle_seconds()
     if sys.platform != "win32":
         return 0
     info = _LastInput(ctypes.sizeof(_LastInput), 0)

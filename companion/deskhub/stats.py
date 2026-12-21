@@ -1,23 +1,27 @@
 """CPU, RAM, GPU (NVIDIA via NVML), network and disk usage."""
 import logging
 import os
+import sys
 import time
 
 import psutil
 
+from . import macos
 from .text import ascii_fold
 
 log = logging.getLogger(__name__)
 
 
 def _cpu_name() -> str:
+    if macos.IS_MAC:
+        return ascii_fold(macos.cpu_name().replace("(R)", "").replace("(TM)", ""), 40)
     try:
         import winreg
 
         with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
                             r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as k:
             name = winreg.QueryValueEx(k, "ProcessorNameString")[0]
-    except OSError:
+    except (OSError, ImportError):
         import platform
 
         name = platform.processor()
@@ -33,9 +37,17 @@ class Stats:
         self._net = psutil.net_io_counters()
         self._t = time.monotonic()
         self._cpu_name = _cpu_name()
-        self._drive = os.environ.get("SystemDrive", "C:") + "\\"
+        self._drive = os.environ.get("SystemDrive", "C:") + "\\" if sys.platform == "win32" else (
+            # APFS: "/" is the small sealed system volume; files live on the Data volume.
+            "/System/Volumes/Data" if os.path.isdir("/System/Volumes/Data") else "/")
         self._gpu = None
         self._gpu_name = ""
+        self._mac_gpu = False
+        if macos.IS_MAC:
+            # Apple silicon: the GPU's load, from IOAccelerator; no temperature or VRAM.
+            self._gpu_name = ascii_fold(macos.gpu_name(), 40)
+            self._mac_gpu = macos.gpu_load() is not None
+            return
         try:
             import pynvml
 
@@ -69,6 +81,10 @@ class Stats:
             "cpu_name": self._cpu_name,
             "gpu_name": self._gpu_name,
         }
+        if self._mac_gpu:
+            load = macos.gpu_load()
+            if load is not None:
+                msg["gpu"] = load
         if self._gpu is not None:
             n = self._nvml
             try:

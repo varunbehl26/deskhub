@@ -13,6 +13,7 @@ Group bullets under Added, Changed, Fixed or Removed, written for people using t
 ### Added
 
 - Desk Hub in a web browser: no board needed. Set `[web] enabled = true` and open the address the companion logs on an iPad, tablet or any browser on your network. It has the board's pages, including Home, PC stats, AI usage, Calendar, Weather, Media, Volume, Shortcuts, Timer and Pomodoro, Games, Internet, GitHub and 3D printer, plus waiting alerts and break reminders. Add it to the iPad's Home Screen to run it full screen.
+- The companion runs on a Mac too, for the web page: PC stats with Apple silicon GPU load, now playing from Spotify and Apple Music with controls, the Mac's volume, break reminders and most shortcuts. `uv run deskhub-install` starts it at login. See [On a Mac](README.md#on-a-mac).
 
 ## [0.3.0] - 2026-12-18
 

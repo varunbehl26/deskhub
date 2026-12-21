@@ -1,4 +1,6 @@
-"""Now playing, from Windows' media sessions (Spotify, browsers/YouTube, etc.)."""
+"""Now playing, from Windows' media sessions (Spotify, browsers/YouTube, etc.),
+or on a Mac from Spotify and Music (see macos.py)."""
+import asyncio
 import datetime as dt
 import io
 import logging
@@ -7,6 +9,7 @@ import zlib
 
 from PIL import Image
 
+from . import macos
 from .text import ascii_fold
 
 log = logging.getLogger(__name__)
@@ -76,8 +79,12 @@ class Media:
         self._thumb_key = None
         self._art_id = 0
         self._art_frame = None
+        self._mac_app = None    # the Mac player shown last, for its buttons
 
     async def start(self):
+        if macos.IS_MAC:
+            log.info("now playing: Spotify and Music")
+            return
         if SessionManager is None:
             log.warning("media sessions need Windows")
             return
@@ -88,6 +95,8 @@ class Media:
 
     async def snapshot(self) -> tuple[dict, bytes | None]:
         """Returns the media message, plus a new ART1 frame when the cover changed."""
+        if macos.IS_MAC:
+            return await asyncio.to_thread(self._mac_snapshot)
         s = self._session()
         if s is None:
             return {"type": "media", "active": False}, None
@@ -152,7 +161,57 @@ class Media:
         await stream.read_async(buf, size, InputStreamOptions.READ_AHEAD)
         return bytes(memoryview(buf)[: buf.length])
 
+    def _mac_snapshot(self) -> tuple[dict, bytes | None]:
+        info = macos.now_playing()
+        if info is None:
+            return {"type": "media", "active": False}, None
+        self._mac_app = info["app"]
+        new_frame = None
+        key = (info["title"], info["artist"], info["album"])
+        if key != self._thumb_key:
+            self._thumb_key = key
+            self._art_id, self._art_frame = 0, None
+            try:
+                raw = self._mac_art(info)
+                if raw:
+                    art_id = (zlib.crc32(raw) & 0x7FFFFFFF) or 1
+                    self._art_frame = to_rgb565_frame(art_id, raw)
+                    self._art_id = art_id
+                    new_frame = self._art_frame
+            except Exception as e:
+                log.info("could not read cover art: %s", e)
+        dur = info["dur"]
+        return {
+            "type": "media",
+            "active": bool(info["title"]),
+            "playing": info["playing"],
+            "title": ascii_fold(info["title"], 120),
+            "artist": ascii_fold(info["artist"], 90),
+            "album": ascii_fold(info["album"], 90),
+            "source": "Apple Music" if info["app"] == "Music" else info["app"],
+            "pos": int(min(info["pos"], dur) if dur > 0 else info["pos"]),
+            "dur": int(dur),
+            "can_seek": dur > 0,
+            "art_id": self._art_id,
+        }, new_frame
+
+    @staticmethod
+    def _mac_art(info: dict) -> bytes | None:
+        if info["art_url"].startswith("https://"):
+            import httpx
+
+            r = httpx.get(info["art_url"], timeout=8)
+            r.raise_for_status()
+            return r.content
+        if info["app"] == "Music":
+            return macos.music_artwork()
+        return None
+
     async def command(self, cmd: str, value: int = 0):
+        if macos.IS_MAC:
+            if self._mac_app:
+                await asyncio.to_thread(macos.player_command, self._mac_app, cmd, value)
+            return
         s = self._session()
         if s is None:
             return

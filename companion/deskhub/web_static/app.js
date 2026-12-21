@@ -198,7 +198,7 @@ function render(force) {
   $("#topbar").hidden = !showTop;
   const fn = PAGES[page] || PAGES.home;
   const el = $("#page");
-  el.className = ["home", "shortcuts", "timer"].includes(page) ? "fit" : "";
+  el.className = ["home", "shortcuts", "timer"].includes(page) ? "fit" : page === "ai" ? "fill" : "";
   const html = fn();
   if (html !== el._last) { el.innerHTML = html; el._last = html; }
   afterRender[page]?.();
@@ -296,6 +296,14 @@ function lineChart(series, { max = 100, h = 160 } = {}) {
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:${h}px">${grid}${paths}</svg>`;
 }
 
+// Bars that fill the space they're given, with day labels (and values) under them.
+function dayBars(values, labels, fmt = null) {
+  const max = Math.max(1, ...values), n = values.length;
+  return `<div class="day-bars">${values.map((v, i) => `<div class="db${i === n - 1 ? " today" : ""}">
+      ${fmt ? `<span class="db-v">${fmt(v)}</span>` : ""}<i style="height:${Math.max(2, (v / max) * 100)}%"></i><span class="db-l">${esc(labels[i] || "")}</span></div>`).join("")}</div>`;
+}
+const weekLabels = (n) => [...Array(n)].map((_, i) => (i === n - 1 ? "Today" : DAYS[(new Date().getDay() - (n - 1 - i) + 70) % 7]));
+
 function barChart(values, labels, color = "var(--accent)", h = 140) {
   const max = Math.max(1, ...values);
   const n = values.length, W = 600, gap = 10, bw = (W - gap * (n - 1)) / n;
@@ -314,8 +322,8 @@ function empty(ic, title, sub = "") {
 // ---- weather (fetched by the page itself, like the board) -----------------------------
 const WMO = {
   0: ["Clear", "wb_sunny", "nights_stay"], 1: ["Mostly clear", "wb_sunny", "nights_stay"], 2: ["Partly cloudy", "wb_cloudy", "nights_stay"],
-  3: ["Overcast", "cloud"], 45: ["Fog", "foggy"], 48: ["Fog", "foggy"], 51: ["Drizzle", "grain"], 53: ["Drizzle", "grain"],
-  55: ["Drizzle", "grain"], 56: ["Freezing drizzle", "ac_unit"], 57: ["Freezing drizzle", "ac_unit"], 61: ["Light rain", "water_drop"],
+  3: ["Overcast", "cloud"], 45: ["Fog", "foggy"], 48: ["Fog", "foggy"], 51: ["Drizzle", "water_drop"], 53: ["Drizzle", "water_drop"],
+  55: ["Drizzle", "water_drop"], 56: ["Freezing drizzle", "ac_unit"], 57: ["Freezing drizzle", "ac_unit"], 61: ["Light rain", "water_drop"],
   63: ["Rain", "water_drop"], 65: ["Heavy rain", "water_drop"], 66: ["Freezing rain", "ac_unit"], 67: ["Freezing rain", "ac_unit"],
   71: ["Light snow", "ac_unit"], 73: ["Snow", "ac_unit"], 75: ["Heavy snow", "ac_unit"], 77: ["Snow grains", "ac_unit"],
   80: ["Showers", "umbrella"], 81: ["Showers", "umbrella"], 82: ["Heavy showers", "umbrella"], 85: ["Snow showers", "ac_unit"],
@@ -434,7 +442,7 @@ WIDGETS.claude = WIDGETS.ai = () => {
   const signin = !rows.length && lim.signin ? `<div class="w-sub">Sign in to ${esc(name)} again to see limits.</div>` : "";
   const days = a.days || [];
   return head + `<div class="w-body">${limits}${signin}
-    ${days.length ? `<div class="w-extra">${sparkBars(days)}</div>` : ""}
+    ${days.length ? `<div class="w-extra">${dayBars(days, weekLabels(days.length).map((l) => (l === "Today" ? "Tdy" : l.slice(0, 2))))}</div>` : ""}
     <div class="w-foot"><span><b>${fmtTokens(a.today?.tokens)}</b> tokens today</span><span><b>${a.today?.messages || 0}</b> messages</span>
       ${a.block?.active ? `<span>block ends in <b>${fmtIn(a.block.reset)}</b></span>` : ""}</div></div>`;
 };
@@ -627,17 +635,17 @@ PAGES.ai = () => {
   const mtotal = models.reduce((t, m) => t + m.tokens, 0) || 1;
   const blk = a.block?.active ? `<div class="card"><h3>Current 5-hour block</h3><div class="big">${fmtTokens(a.block.tokens)}</div>
       <div class="small muted">${a.block.messages} messages · ends in ${fmtIn(a.block.reset)}</div></div>` : "";
-  return `<h2>${esc(name)}</h2>
+  return `<div class="fill-page"><h2>${esc(name)}</h2>
     ${lim.signin ? `<div class="card" style="margin-bottom:var(--gap)">${icon("login")} Sign in to ${esc(name)} again to see your limits.</div>` : ""}
     <div class="cards">${limitCard("5-hour limit", lim.five_hour)}${limitCard("Weekly limit", lim.seven_day)}
       ${pools.map((p) => `<div class="card"><h3>${esc(p.name || p.label || "Pool")}</h3><div class="big">${Math.round(p.pct)}%</div>${bar(p.pct)}</div>`).join("")}
       ${blk}
       <div class="card kv"><div><b>${fmtTokens(a.today?.tokens)}</b><span>tokens today</span></div><div><b>${a.today?.messages || 0}</b><span>messages</span></div>
         <div><b>${fmtTokens(a.last_hour)}</b><span>last hour</span></div></div></div>
-    <div class="cards" style="margin-top:var(--gap);grid-template-columns:2fr 1fr">
-      <div class="card"><h3>Last 7 days</h3>${barChart(days, labels)}</div>
-      <div class="card col"><h3>Models today</h3>${models.length ? models.map((m) => `<div class="row small"><span class="grow ellipsis">${esc(m.name)}</span><b class="num">${fmtTokens(m.tokens)}</b></div>${bar((m.tokens / mtotal) * 100)}`).join("") : `<div class="muted">None yet</div>`}</div>
-    </div>`;
+    <div class="cards grow-row" style="grid-template-columns:2fr 1fr">
+      <div class="card col"><h3>Last 7 days</h3>${dayBars(days, labels, fmtTokens)}</div>
+      <div class="card col"><h3>Models today</h3>${models.length ? `<div class="col" style="flex:1;justify-content:space-evenly">${models.map((m) => `<div class="col" style="gap:6px"><div class="row"><span class="grow ellipsis">${esc(m.name)}</span><b class="num">${fmtTokens(m.tokens)}</b></div>${bar((m.tokens / mtotal) * 100)}</div>`).join("")}</div>` : `<div class="muted">None yet</div>`}</div>
+    </div></div>`;
 };
 
 // Calendar
@@ -685,6 +693,7 @@ PAGES.weather = () => {
       const day = new Date(t + "T12:00");
       const a = ((d.temperature_2m_min[i] - lo) / span) * 100, b = ((d.temperature_2m_max[i] - lo) / span) * 100;
       return `<div class="dayrow"><b>${i === 0 ? "Today" : DAYS[day.getDay()]}</b>${icon(wxIcon(d.weather_code[i]))}
+        <span class="small" style="color:var(--accent)" title="${esc(wxText(d.weather_code[i]))}">${d.precipitation_probability_max?.[i] ? d.precipitation_probability_max[i] + "%" : ""}</span>
         <div class="bar" style="position:relative"><i style="position:absolute;left:${a}%;width:${Math.max(4, b - a)}%;background:linear-gradient(90deg,var(--accent),var(--warn))"></i></div>
         <span class="muted num" style="text-align:right">${deg(d.temperature_2m_min[i])}</span><b class="num">${deg(d.temperature_2m_max[i])}</b></div>`;
     }).join("")}</div></div>

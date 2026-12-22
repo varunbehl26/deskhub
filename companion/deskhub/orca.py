@@ -321,6 +321,7 @@ def sessions(result: dict, host: str) -> list[dict]:
             "id": f"{host}/{w.get('worktreeId')}",
             "host": host,
             "group": w.get("bot") or "",
+            "project": _line(w.get("repo"), 40),
             "ticket": _line(name, 40),
             "title": _line(title, 90),
             "preview": _line(preview),

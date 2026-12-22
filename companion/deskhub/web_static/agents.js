@@ -7,7 +7,6 @@ const AG_LABEL = { needs: "needs you", working: "working", error: "error", inter
 const AG_ICON = { claude: "auto_awesome", codex: "terminal", opencode: "code", pi: "psychology" };
 let agFilter = localStorage.getItem("deskhub.agents.filter") || "";   // "", "needs", "working", "done"
 let agPairing = false;          // a pairing request is on its way
-let agShowMacs = false;
 let agNeedsSeen = -1;
 
 function agAge(ts) {
@@ -21,76 +20,129 @@ function agCard(s, many) {
   return `<div class="ag-card st-${esc(s.status)}">
     <div class="ag-top">${icon(ic)}<span class="ag-st">${esc(AG_LABEL[s.status] || s.status)}</span>
       ${many ? `<span class="ag-host ellipsis">${esc(s.host)}</span>` : ""}<span class="grow"></span><span class="ag-age">${agAge(s.updated)}</span></div>
-    <div class="ag-ticket ellipsis">${esc(s.ticket)}</div>
+    <div class="ag-ticket">${esc(s.ticket)}</div>
     <div class="ag-title">${esc(s.title)}</div>
     <div class="ag-preview">${esc(s.preview || "—")}</div></div>`;
 }
 
-function agMacs(a) {
-  const hosts = a?.hosts || [];
-  const res = S.orca_result && now() - S.orca_result.at < 30 ? S.orca_result : null;
-  return `<div class="card ag-macs">
-    <h3>Paired Macs</h3>
-    ${hosts.length ? hosts.map((h) => `<div class="row ag-mac">
-        <span class="p-dot ${h.online ? "on" : ""}"></span><b class="grow ellipsis">${esc(h.name)}</b>
-        <span class="small muted ellipsis">${h.online ? `${h.count} session${h.count === 1 ? "" : "s"}` : esc(h.error || "connecting…")}</span>
-        ${h.source === "page" ? `<button class="btn" data-orca-remove="${esc(h.name)}">Remove</button>` : `<span class="chip">config.toml</span>`}</div>`).join("")
-      : `<p class="muted">No Macs paired yet.</p>`}
+// Pairing lives in a dialog outside #page, so redraws never clear a link being typed.
+function agDialog() {
+  let d = $("#ag-dialog");
+  if (d) return d;
+  d = document.createElement("dialog");
+  d.id = "ag-dialog";
+  d.setAttribute("aria-labelledby", "ag-dialog-title");
+  d.innerHTML = `<div class="row"><h3 id="ag-dialog-title" class="grow">Paired Macs</h3>
+      <button class="ag-icon" data-ag-close aria-label="Close">${icon("close")}</button></div>
+    <div id="ag-hosts"></div>
     <form id="orca-pair" class="ag-form" autocomplete="off">
       <ol class="muted small">
         <li>On the Mac, open Orca and choose to pair a phone (or run <code>orca pair --mobile</code> in a terminal).</li>
         <li>Copy the <code>orca://pair?code=…</code> link, then paste it below. Copying on the Mac and pasting on the iPad works with Universal Clipboard.</li>
       </ol>
-      <div class="row"><input name="name" placeholder="Name, like Studio Mac" maxlength="40">
-        <input name="link" class="grow" placeholder="orca://pair?code=…" spellcheck="false" autocapitalize="off">
-        <button class="btn primary" ${agPairing ? "disabled" : ""}>${agPairing ? "Pairing…" : "Pair"}</button></div>
-      ${res ? `<div class="small ${res.ok ? "" : "warn"}">${esc(res.text)}</div>` : ""}
+      <input name="name" placeholder="Name, like Studio Mac" aria-label="Name for this Mac" maxlength="40">
+      <div class="row"><input name="link" class="grow" placeholder="orca://pair?code=…" aria-label="Pairing link" spellcheck="false" autocapitalize="off">
+        <button class="btn primary">Pair</button></div>
+      <div id="ag-result" class="small" role="status"></div>
       <div class="dim small">Desk Hub connects to each Mac over your network, like Orca's phone app, and only reads the session list. Your phone stays paired.</div>
-    </form></div>`;
+    </form>`;
+  document.body.append(d);
+  d.addEventListener("click", (e) => { if (e.target === d) d.close(); });      // a tap outside
+  $("#orca-pair").onsubmit = (e) => {
+    e.preventDefault();
+    const f = e.target, link = f.link.value.trim();
+    if (!link) return f.link.focus();
+    agPairing = true;
+    send({ type: "orca_pair", name: f.name.value.trim(), link });
+    agDialogUpdate();
+  };
+  return d;
+}
+
+function agDialogUpdate() {
+  if (!$("#ag-dialog")) return;
+  const hosts = S.agents?.hosts || [];
+  const html = hosts.map((h) => `<div class="row ag-mac">
+      <span class="p-dot ${h.online ? "on" : ""}"></span><b class="grow ellipsis">${esc(h.name)}</b>
+      <span class="small muted ellipsis">${h.online ? `${h.count} session${h.count === 1 ? "" : "s"}` : esc(h.error || "connecting…")}</span>
+      ${h.source === "page" ? `<button class="btn" data-orca-remove="${esc(h.name)}">Remove</button>` : `<span class="chip">config.toml</span>`}</div>`).join("")
+    || `<p class="muted">No Macs paired yet.</p>`;
+  const el = $("#ag-hosts");
+  if (el._last !== html) { el.innerHTML = html; el._last = html; }
+  const btn = $("#orca-pair .btn"), res = $("#ag-result");
+  btn.disabled = agPairing;
+  btn.textContent = agPairing ? "Pairing…" : "Pair";
+  const r = !agPairing && S.orca_result && now() - S.orca_result.at < 30 ? S.orca_result : null;
+  res.textContent = r ? r.text : "";
+  res.classList.toggle("warn", !!r && !r.ok);
+}
+
+const AG_RANK = { needs: 0, error: 1, working: 2, interrupted: 3, done: 4, idle: 5 };
+
+// Split into [key, sessions] pairs, the most urgent first, then the most recent.
+function agSplit(list, key) {
+  const m = new Map();
+  list.forEach((s) => { const k = key(s); if (!m.has(k)) m.set(k, []); m.get(k).push(s); });
+  const top = (l) => Math.min(...l.map((s) => AG_RANK[s.status] ?? 9));
+  const last = (l) => Math.max(...l.map((s) => s.updated || 0));
+  return [...m].sort(([, x], [, y]) => top(x) - top(y) || last(y) - last(x));
+}
+
+// One swimlane: a row that scrolls sideways, its cards split by project.
+function agLane(group, list, many, label) {
+  const projects = agSplit(list, (s) => s.project || "Other");
+  return `<section class="ag-lane"><div class="ag-lane-h"><h3>${esc(label)}</h3><span class="chip">${list.length}</span>
+      ${projects.length > 1 ? `<div class="ag-jumps">${projects.map(([p, l], i) => `<button data-ag-jump="${i}">${esc(p)} <b>${l.length}</b></button>`).join("")}</div>` : ""}</div>
+    <div class="ag-scroll" data-lane="${esc(group)}">${projects.map(([p, l]) => `<div class="ag-proj">
+      <div class="ag-proj-h">${esc(p)}</div>
+      <div class="ag-cards">${l.map((s) => agCard(s, many)).join("")}</div></div>`).join("")}</div></section>`;
 }
 
 PAGES.agents = () => {
   const a = S.agents;
   if (!a) return empty("smart_toy", "Waiting for the companion");
-  const list = a.sessions || [];
-  const c = a.counts || {};
-  const many = (a.hosts || []).length > 1;
+  const hosts = a.hosts || [], list = a.sessions || [], c = a.counts || {};
+  if (!hosts.length) return `<div class="empty">${icon("smart_toy")}<div>No Macs paired yet</div><button class="btn primary" data-ag-settings>Pair a Mac</button></div>`;
+  const many = hosts.length > 1;
   const shown = list.filter((s) => !agFilter || s.status === agFilter || (agFilter === "done" && s.status === "idle"));
-  // Named groups first, most urgent first; everything without a group last.
-  const groups = new Map();
-  shown.forEach((s) => { const g = s.group || ""; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(s); });
-  const rank = { needs: 0, error: 1, working: 2, interrupted: 3, done: 4, idle: 5 };
-  const order = [...groups.keys()].sort((x, y) => (x === "") - (y === "") || Math.min(...groups.get(x).map((s) => rank[s.status] ?? 9)) - Math.min(...groups.get(y).map((s) => rank[s.status] ?? 9)) || x.localeCompare(y));
+  // Everything without an agent's name first, then a lane for each named agent.
+  const lanes = agSplit(shown, (s) => s.group || "").sort(([x], [y]) => (y === "") - (x === ""));
   const stat = (k, n, label) => `<button class="ag-stat ${k} ${agFilter === k ? "on" : ""}" data-ag-filter="${k}"><b>${n || 0}</b><span>${label}</span></button>`;
-  const offline = (a.hosts || []).filter((h) => !h.online);
-  const body = !(a.hosts || []).length ? "" : !list.length
-    ? `<div class="muted ag-none">No agent sessions on ${many ? "your Macs" : esc(a.hosts[0].name)} right now.</div>`
-    : order.map((g) => `<section class="ag-group"><h3><span>${esc(g || (order.length > 1 ? "Everything else" : "Sessions"))}</span><span class="chip">${groups.get(g).length}</span></h3>
-        <div class="ag-cards">${groups.get(g).map((s) => agCard(s, many)).join("")}</div></section>`).join("");
+  const offline = hosts.filter((h) => !h.online).length;
+  const body = !list.length ? `<div class="muted ag-none">No agent sessions on ${many ? "your Macs" : esc(hosts[0].name)} right now.</div>`
+    : !lanes.length ? `<div class="muted ag-none">Nothing here right now.</div>`
+    : lanes.map(([g, l]) => agLane(g, l, many, g || (list.some((s) => s.group) ? "Everything else" : "Sessions"))).join("");
   return `<div class="agents">
     <div class="ag-stats">${stat("working", c.working, "Working")}${stat("needs", c.needs, "Needs you")}${stat("done", (c.done || 0) + (c.idle || 0), "Done")}
-      <button class="ag-stat macs ${agShowMacs || !(a.hosts || []).length ? "on" : ""}" data-ag-macs>${icon("computer")}<span>${(a.hosts || []).length} Mac${(a.hosts || []).length === 1 ? "" : "s"}${offline.length ? ` · ${offline.length} offline` : ""}</span></button></div>
-    ${agShowMacs || !(a.hosts || []).length ? agMacs(a) : ""}
+      <button class="ag-icon" data-ag-settings aria-label="Paired Macs${offline ? `, ${offline} offline` : ""}">${icon("settings")}${offline ? `<i></i>` : ""}</button></div>
     ${body}</div>`;
 };
 
+// A redraw replaces the lanes, so put each one back where it was scrolled to.
+const agScrolled = new Map();
 afterRender.agents = () => {
-  const f = $("#orca-pair");
-  if (f && !f.onsubmit) f.onsubmit = (e) => {
-    e.preventDefault();
-    const link = f.link.value.trim();
-    if (!link) return f.link.focus();
-    agPairing = true;
-    send({ type: "orca_pair", name: f.name.value.trim(), link });
-    f.link.value = "";
-    render(true);
-  };
+  document.querySelectorAll("#page .ag-scroll").forEach((el) => {
+    const x = agScrolled.get(el.dataset.lane) || 0;
+    if (!el._ready) { el._ready = true; if (x) el.scrollLeft = x; }
+  });
 };
+document.addEventListener("scroll", (e) => {
+  const el = e.target;
+  if (!el.classList?.contains("ag-scroll") || Math.abs((agScrolled.get(el.dataset.lane) || 0) - el.scrollLeft) < 1) return;
+  agScrolled.set(el.dataset.lane, el.scrollLeft);
+  holdUntil = Math.max(holdUntil, Date.now() + 600);      // don't redraw a lane while it moves
+}, true);
 
 document.addEventListener("click", (e) => {
   const fb = e.target.closest("[data-ag-filter]");
-  if (fb) { agFilter = agFilter === fb.dataset.agFilter ? "" : fb.dataset.agFilter; localStorage.setItem("deskhub.agents.filter", agFilter); return render(true); }
-  if (e.target.closest("[data-ag-macs]")) { agShowMacs = !agShowMacs; return render(true); }
+  if (fb) { agFilter = agFilter === fb.dataset.agFilter ? "" : fb.dataset.agFilter; localStorage.setItem("deskhub.agents.filter", agFilter); agScrolled.clear(); return render(true); }
+  if (e.target.closest("[data-ag-settings]")) { const d = agDialog(); agDialogUpdate(); return d.showModal(); }
+  if (e.target.closest("[data-ag-close]")) return $("#ag-dialog").close();
+  const jump = e.target.closest("[data-ag-jump]");
+  if (jump) {
+    const lane = jump.closest(".ag-lane").querySelector(".ag-scroll"), to = lane.children[jump.dataset.agJump];
+    return lane.scrollTo({ left: to.offsetLeft - lane.firstElementChild.offsetLeft, behavior: "smooth" });
+  }
   const rm = e.target.closest("[data-orca-remove]");
   if (rm && confirm(`Stop showing ${rm.dataset.orcaRemove}'s sessions?`)) send({ type: "orca_remove", name: rm.dataset.orcaRemove });
   if (e.target.closest("[data-go-agents]")) go("agents");
@@ -99,8 +151,9 @@ document.addEventListener("click", (e) => {
 // Pairing answers, and a chime when a session starts needing you.
 const agOnMessage = onMessage;
 onMessage = function (m) {
-  if (m.type === "orca_result") { if (agPairing && m.ok) agShowMacs = true; agPairing = false; }
+  if (m.type === "orca_result") { if (agPairing && m.ok) $("#orca-pair")?.reset(); agPairing = false; }
   agOnMessage(m);
+  if (m.type === "orca_result" || m.type === "agents") agDialogUpdate();
   if (m.type === "agents") {
     const n = m.counts?.needs || 0;
     if (agNeedsSeen >= 0 && n > agNeedsSeen) beep();

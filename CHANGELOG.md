@@ -13,7 +13,7 @@ Group bullets under Added, Changed, Fixed or Removed, written for people using t
 ### Added
 
 - Desk Hub in a web browser: no board needed. Set `[web] enabled = true` and open the address the companion logs on an iPad, tablet or any browser on your network. It has the board's pages, including Home, PC stats, AI usage, Calendar, Weather, Media, Volume, Shortcuts, Timer and Pomodoro, Games, Internet, GitHub and 3D printer, plus waiting alerts and break reminders. Add it to the iPad's Home Screen to run it full screen.
-- An Agents page for the web page: [Orca](https://github.com/stablyai/orca) agent sessions from all your paired Macs, with Working, Needs you and Done counts, cards grouped like Orca's, and a chime when a session needs you. Pair a Mac from the page with the link from Orca's "pair a phone" option.
+- An Agents page for the web page: [Orca](https://github.com/stablyai/orca) agent sessions from all your paired Macs, with Working, Needs you and Done counts, a sideways-scrolling row per Orca agent split by project, and a chime when a session needs you. Pair a Mac from the page with the link from Orca's "pair a phone" option.
 - A Pad page for the web page, with dot-matrix `ink` and `paper` themes: clock, weather, now playing, play and pause, a mic LIVE/MUTED tile, shortcuts labelled by what they do, and a volume column you drag. Set `[web] theme`, or tap ◐ on the page.
 - The companion runs on a Mac too, for the web page: PC stats with Apple silicon GPU load, now playing from Spotify and Apple Music with controls, the Mac's volume, break reminders and most shortcuts. `uv run deskhub-install` starts it at login. See [On a Mac](README.md#on-a-mac).
 

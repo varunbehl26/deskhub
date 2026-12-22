@@ -42,7 +42,7 @@ for bad in ("", "orca://pairing?code=" + code, code[:-10], "https://example.com"
 # ---- worktree.ps rows become cards
 now = 1_800_000_000_000
 rows = {"worktrees": [
-    {"worktreeId": "a", "linkedLinearIssue": "TTC-1", "bot": "Jack PR Guy", "status": "permission", "isArchived": False,
+    {"worktreeId": "a", "repo": "app", "linkedLinearIssue": "TTC-1", "bot": "Jack PR Guy", "status": "permission", "isArchived": False,
      "agents": [{"paneKey": "p", "parentPaneKey": None, "state": "waiting", "agentType": "claude", "taskTitle": "Fix it",
                  "lastAssistantMessage": "Run   it\nagain?", "updatedAt": now, "activity": {"listed": True, "status": "waiting", "title": "Fix it"}},
                 {"paneKey": "c", "parentPaneKey": "p", "state": "working", "updatedAt": now}]},
@@ -55,6 +55,7 @@ cards = orca.sessions(rows, "Studio Mac")
 assert [c["id"] for c in cards] == ["Studio Mac/a", "Studio Mac/b"], cards
 a, b = cards
 assert (a["ticket"], a["title"], a["group"], a["status"], a["preview"], a["agents"]) == ("TTC-1", "Fix it", "Jack PR Guy", "needs", "Run it again?", 1), a
+assert (a["project"], b["project"]) == ("app", ""), (a, b)
 assert (b["ticket"], b["status"], b["updated"]) == ("feature-x", "interrupted", (now - 5000) / 1000), b
 
 

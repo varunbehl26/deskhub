@@ -9,19 +9,51 @@ let agFilter = localStorage.getItem("deskhub.agents.filter") || "";   // "", "ne
 let agPairing = false;          // a pairing request is on its way
 let agNeedsSeen = -1;
 
+// How this browser lays the page out. Order and hidden rows are kept for each kind of row.
+const AG_VIEW = { rows: "agent", split: true, compact: false, days: 0, order: {}, hidden: {} };
+let agView = { ...AG_VIEW };
+try { agView = { ...AG_VIEW, ...JSON.parse(localStorage.getItem("deskhub.agents.view") || "{}") }; } catch { /* keep the defaults */ }
+function agSetView(change) {
+  agView = { ...agView, ...change };
+  localStorage.setItem("deskhub.agents.view", JSON.stringify(agView));
+  agDialogUpdate();
+  holdUntil = 0;
+  render(true);
+}
+const AG_ROW = {
+  agent: (s) => s.group || "",
+  project: (s) => s.project || "",
+  status: (s) => s.status,
+  mac: (s) => s.host,
+};
+function agRowName(key) {
+  if (agView.rows === "status") return AG_LABEL[key] || key;
+  return key || (agView.rows === "agent" ? "Everything else" : "Other");
+}
+// Every row as [key, sessions], in the chosen order; rows never placed by hand come after.
+function agRows(list) {
+  const rows = agSplit(list, AG_ROW[agView.rows] || AG_ROW.agent);
+  if (agView.rows === "agent") rows.sort(([x], [y]) => (y === "") - (x === ""));
+  const order = agView.order[agView.rows] || [];
+  const at = (k) => { const i = order.indexOf(k); return i < 0 ? order.length : i; };
+  return rows.sort(([x], [y]) => at(x) - at(y));
+}
+const agHidden = () => agView.hidden[agView.rows] || [];
+
 function agAge(ts) {
   if (!ts) return "";
   const s = Math.max(0, now() - ts);
   return s < 60 ? "now" : s < 3600 ? `${Math.floor(s / 60)}m` : s < 86400 ? `${Math.floor(s / 3600)}h` : `${Math.floor(s / 86400)}d`;
 }
 
-function agCard(s, many) {
+function agCard(s, many, project) {
   const ic = AG_ICON[String(s.agent).toLowerCase()] || "smart_toy";
   return `<div class="ag-card st-${esc(s.status)}">
     <div class="ag-top">${icon(ic)}<span class="ag-st">${esc(AG_LABEL[s.status] || s.status)}</span>
       ${many ? `<span class="ag-host ellipsis">${esc(s.host)}</span>` : ""}<span class="grow"></span><span class="ag-age">${agAge(s.updated)}</span></div>
     <div class="ag-ticket">${esc(s.ticket)}</div>
     <div class="ag-title">${esc(s.title)}</div>
+    ${project && s.project ? `<div class="ag-where ellipsis">${esc(s.project)}</div>` : ""}
     <div class="ag-preview">${esc(s.preview || "—")}</div></div>`;
 }
 
@@ -31,9 +63,21 @@ function agDialog() {
   if (d) return d;
   d = document.createElement("dialog");
   d.id = "ag-dialog";
-  d.setAttribute("aria-labelledby", "ag-dialog-title");
-  d.innerHTML = `<div class="row"><h3 id="ag-dialog-title" class="grow">Paired Macs</h3>
+  d.setAttribute("aria-label", "Agents page settings");
+  d.innerHTML = `<div class="row"><h3 class="grow">Layout</h3>
       <button class="ag-icon" data-ag-close aria-label="Close">${icon("close")}</button></div>
+    <form id="ag-view">
+      <label class="row"><span class="grow">Rows</span><select name="rows">
+        <option value="agent">One per agent</option><option value="project">One per project</option>
+        <option value="status">One per status</option><option value="mac">One per Mac</option></select></label>
+      <label class="row"><span class="grow">Hide sessions older than</span><select name="days">
+        <option value="0">Never</option><option value="1">1 day</option><option value="3">3 days</option><option value="7">7 days</option></select></label>
+      <label class="row"><span class="grow">Split rows by project</span><input type="checkbox" name="split"></label>
+      <label class="row"><span class="grow">Compact cards</span><input type="checkbox" name="compact"></label>
+    </form>
+    <div id="ag-rows"></div>
+    <div class="row"><span class="dim small grow">Saved in this browser. Sessions that need you always show.</span><button class="btn" data-ag-reset>Reset</button></div>
+    <h3 class="ag-h">Paired Macs</h3>
     <div id="ag-hosts"></div>
     <form id="orca-pair" class="ag-form" autocomplete="off">
       <ol class="muted small">
@@ -48,6 +92,11 @@ function agDialog() {
     </form>`;
   document.body.append(d);
   d.addEventListener("click", (e) => { if (e.target === d) d.close(); });      // a tap outside
+  $("#ag-view").onchange = (e) => {
+    const { name, type, checked, value } = e.target;
+    if (name === "rows") agScrolled.clear();
+    agSetView({ [name]: type === "checkbox" ? checked : name === "days" ? +value : value });
+  };
   $("#orca-pair").onsubmit = (e) => {
     e.preventDefault();
     const f = e.target, link = f.link.value.trim();
@@ -61,6 +110,22 @@ function agDialog() {
 
 function agDialogUpdate() {
   if (!$("#ag-dialog")) return;
+  const f = $("#ag-view");
+  f.rows.value = agView.rows;
+  f.days.value = agView.days;
+  f.split.checked = agView.split && agView.rows !== "project";
+  f.split.disabled = agView.rows === "project";
+  f.compact.checked = agView.compact;
+  const rows = agRows(S.agents?.sessions || []), off = agHidden();
+  const rowsHtml = rows.map(([k, l], i) => {
+    const n = esc(agRowName(k)), hide = off.includes(k);
+    return `<div class="row ag-row ${hide ? "off" : ""}"><span class="grow ellipsis">${n}</span><span class="small muted">${l.length}</span>
+      <button class="ag-icon" data-ag-move="-1" data-i="${i}" aria-label="Move ${n} up" ${i ? "" : "disabled"}>${icon("arrow_upward")}</button>
+      <button class="ag-icon" data-ag-move="1" data-i="${i}" aria-label="Move ${n} down" ${i < rows.length - 1 ? "" : "disabled"}>${icon("arrow_downward")}</button>
+      <button class="ag-icon" data-ag-hide data-i="${i}" aria-label="${hide ? "Show" : "Hide"} ${n}">${icon(hide ? "visibility_off" : "visibility")}</button></div>`;
+  }).join("");
+  const rl = $("#ag-rows");
+  if (rl._last !== rowsHtml) { rl.innerHTML = rowsHtml; rl._last = rowsHtml; }
   const hosts = S.agents?.hosts || [];
   const html = hosts.map((h) => `<div class="row ag-mac">
       <span class="p-dot ${h.online ? "on" : ""}"></span><b class="grow ellipsis">${esc(h.name)}</b>
@@ -90,12 +155,13 @@ function agSplit(list, key) {
 
 // One swimlane: a row that scrolls sideways, its cards split by project.
 function agLane(group, list, many, label) {
-  const projects = agSplit(list, (s) => s.project || "Other");
+  const split = agView.split && agView.rows !== "project";
+  const projects = split ? agSplit(list, (s) => s.project || "Other") : [["", list]];
   return `<section class="ag-lane"><div class="ag-lane-h"><h3>${esc(label)}</h3><span class="chip">${list.length}</span>
       ${projects.length > 1 ? `<div class="ag-jumps">${projects.map(([p, l], i) => `<button data-ag-jump="${i}">${esc(p)} <b>${l.length}</b></button>`).join("")}</div>` : ""}</div>
     <div class="ag-scroll" data-lane="${esc(group)}">${projects.map(([p, l]) => `<div class="ag-proj">
-      <div class="ag-proj-h">${esc(p)}</div>
-      <div class="ag-cards">${l.map((s) => agCard(s, many)).join("")}</div></div>`).join("")}</div></section>`;
+      ${split ? `<div class="ag-proj-h">${esc(p)}</div>` : ""}
+      <div class="ag-cards">${l.map((s) => agCard(s, many && agView.rows !== "mac", !split && agView.rows !== "project")).join("")}</div></div>`).join("")}</div></section>`;
 }
 
 PAGES.agents = () => {
@@ -104,18 +170,21 @@ PAGES.agents = () => {
   const hosts = a.hosts || [], list = a.sessions || [], c = a.counts || {};
   if (!hosts.length) return `<div class="empty">${icon("smart_toy")}<div>No Macs paired yet</div><button class="btn primary" data-ag-settings>Pair a Mac</button></div>`;
   const many = hosts.length > 1;
-  const shown = list.filter((s) => !agFilter || s.status === agFilter || (agFilter === "done" && s.status === "idle"));
-  // Everything without an agent's name first, then a lane for each named agent.
-  const lanes = agSplit(shown, (s) => s.group || "").sort(([x], [y]) => (y === "") - (x === ""));
+  const off = agHidden(), rowOf = AG_ROW[agView.rows] || AG_ROW.agent, oldest = agView.days ? now() - agView.days * 86400 : 0;
+  // A session that needs you shows even when its row is hidden or it is old.
+  const kept = list.filter((s) => s.status === "needs" || !(off.includes(rowOf(s)) || (s.updated && s.updated < oldest)));
+  const shown = kept.filter((s) => !agFilter || s.status === agFilter || (agFilter === "done" && s.status === "idle"));
+  const lanes = agRows(shown), out = list.length - kept.length;
   const stat = (k, n, label) => `<button class="ag-stat ${k} ${agFilter === k ? "on" : ""}" data-ag-filter="${k}"><b>${n || 0}</b><span>${label}</span></button>`;
   const offline = hosts.filter((h) => !h.online).length;
   const body = !list.length ? `<div class="muted ag-none">No agent sessions on ${many ? "your Macs" : esc(hosts[0].name)} right now.</div>`
     : !lanes.length ? `<div class="muted ag-none">Nothing here right now.</div>`
-    : lanes.map(([g, l]) => agLane(g, l, many, g || (list.some((s) => s.group) ? "Everything else" : "Sessions"))).join("");
-  return `<div class="agents">
+    : lanes.map(([g, l]) => agLane(g, l, many, agRowName(g))).join("");
+  return `<div class="agents ${agView.compact ? "compact" : ""}">
     <div class="ag-stats">${stat("working", c.working, "Working")}${stat("needs", c.needs, "Needs you")}${stat("done", (c.done || 0) + (c.idle || 0), "Done")}
       <button class="ag-icon" data-ag-settings aria-label="Paired Macs${offline ? `, ${offline} offline` : ""}">${icon("settings")}${offline ? `<i></i>` : ""}</button></div>
-    ${body}</div>`;
+    ${body}
+    ${out ? `<button class="ag-out" data-ag-settings>${out} hidden by your layout</button>` : ""}</div>`;
 };
 
 // A redraw replaces the lanes, so put each one back where it was scrolled to.
@@ -137,6 +206,25 @@ document.addEventListener("click", (e) => {
   const fb = e.target.closest("[data-ag-filter]");
   if (fb) { agFilter = agFilter === fb.dataset.agFilter ? "" : fb.dataset.agFilter; localStorage.setItem("deskhub.agents.filter", agFilter); agScrolled.clear(); return render(true); }
   if (e.target.closest("[data-ag-settings]")) { const d = agDialog(); agDialogUpdate(); return d.showModal(); }
+  if (e.target.closest("[data-ag-reset]")) { agScrolled.clear(); return agSetView({ ...AG_VIEW }); }
+  const rowBtn = e.target.closest("[data-ag-move], [data-ag-hide]");
+  if (rowBtn) {
+    const keys = agRows(S.agents?.sessions || []).map(([k]) => k), i = +rowBtn.dataset.i, key = keys[i], kind = agView.rows;
+    let focus = i;
+    if (rowBtn.dataset.agMove) {
+      focus = i + +rowBtn.dataset.agMove;
+      [keys[i], keys[focus]] = [keys[focus], keys[i]];
+      // Rows with no sessions right now keep their place in the list too.
+      const gone = (agView.order[kind] || []).filter((k) => !keys.includes(k));
+      agSetView({ order: { ...agView.order, [kind]: [...keys, ...gone] } });
+    } else {
+      const off = agHidden();
+      agSetView({ hidden: { ...agView.hidden, [kind]: off.includes(key) ? off.filter((k) => k !== key) : [...off, key] } });
+    }
+    const row = $("#ag-rows").children[focus];         // the list was redrawn: stay on the same row
+    const same = rowBtn.dataset.agMove ? `[data-ag-move="${rowBtn.dataset.agMove}"]:not(:disabled)` : "[data-ag-hide]";
+    return (row?.querySelector(same) || row?.querySelector("button:not(:disabled)"))?.focus();
+  }
   if (e.target.closest("[data-ag-close]")) return $("#ag-dialog").close();
   const jump = e.target.closest("[data-ag-jump]");
   if (jump) {
